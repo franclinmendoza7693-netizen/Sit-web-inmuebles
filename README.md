@@ -4,31 +4,43 @@ Sistema web de predicción de precios de venta de inmuebles con redes neuronales
 
 El propietario se registra con su DNI, obtiene una estimación del precio de su inmueble con un modelo de TensorFlow.js que se ejecuta en el navegador y lo publica en un catálogo público para clientes.
 
-- **Cliente:** recorre el catálogo, lo filtra por tipo, zona, distrito y precio, y contacta al propietario.
-- **Propietario:** estima el precio en dólares y soles, publica con fotos, cambia el estado de sus inmuebles y revisa sus consultas.
+![Catálogo de InmoPredict](docs/img/01-catalogo.jpg)
+
+- **Cliente:** recorre el catálogo, lo filtra por tipo, zona, distrito y precio, ve los precios en dólares o soles y contacta al propietario.
+- **Propietario:** estima el precio con una explicación de qué factores lo mueven, publica con fotos, cambia el estado de sus inmuebles y revisa sus consultas.
 - **Administrador:** entrena y reentrena el modelo con el dataset y con los inmuebles del catálogo.
 
 ## Tecnologías
 
 | Capa | Tecnología |
 | --- | --- |
-| Frontend (`client/`) | HTML5, CSS3, JavaScript (ES Modules), Bootstrap 5 |
+| Frontend (`client/`) | HTML5, CSS3, JavaScript (ES Modules), Bootstrap 5 con tema claro y oscuro |
 | Modelo | TensorFlow.js (red neuronal densa), tfjs-vis, Papa Parse |
 | Backend (`server/`) | Node.js, Express 5 (MVC), JWT, bcryptjs, express-validator, multer, helmet |
 | Base de datos | MariaDB / MySQL (XAMPP) |
 
 ## Cómo funciona
 
-- `client/` no instala nada: Bootstrap y TensorFlow.js llegan por CDN, por eso no tiene `package.json`.
+- `client/` no instala nada ni se compila: las librerías de terceros están dentro del proyecto, en `client/assets/vendor`, así que **funciona sin internet** ([licencias](client/assets/vendor/LICENCIAS.md)).
 - `server/` es la aplicación de Node: expone la API en `/api` y entrega los archivos de `client/`. Todo corre en un solo puerto (http://localhost:3000).
 - `shared/contrato.js` define los nombres de los campos, los valores permitidos y los límites; lo importan el cliente y el servidor para que los datos se llamen igual en el formulario, en la API y en la base de datos.
+
+## Documentación
+
+| Documento | Para qué |
+| --- | --- |
+| [Informe del modelo](docs/informe-modelo.md) | Dataset, arquitectura, entrenamiento, métricas y límites |
+| [Manual de usuario](docs/manual-de-usuario.md) | Cada pantalla, con capturas |
+| [Arquitectura](docs/arquitectura.md) | Cómo está construido y por qué |
+| [Guion de la demo](docs/guion-demo.md) | Los 7 minutos de la presentación, paso a paso |
+| [Preguntas probables](docs/preguntas-frecuentes.md) | Respuestas a lo que puede preguntar el profesor |
+| [Presentación](docs/presentacion/index.html) | Diapositivas: se abren con doble clic en el navegador |
 
 ## Requisitos
 
 - [Node.js](https://nodejs.org) 22 o superior
 - [XAMPP](https://www.apachefriends.org), para la base de datos
 - [Git](https://git-scm.com)
-- Conexión a internet: Bootstrap y TensorFlow.js se cargan desde jsDelivr
 
 ## Instalación desde cero
 
@@ -58,15 +70,13 @@ Los comandos son para Windows.
      ```bash
      cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < database\schema.sql"
      ```
-6. Cargar los datos de prueba:
+6. Cargar los datos de prueba y encender el servidor. `npm run demo` hace las dos cosas; por separado serían `npm run seed` y `npm run dev`:
    ```bash
-   npm run seed
+   npm run demo
    ```
-7. Iniciar el servidor:
-   ```bash
-   npm run dev
-   ```
-8. Abrir http://localhost:3000. Para comprobar la conexión, http://localhost:3000/api/salud debe responder `"bd": "conectada"`.
+7. Abrir http://localhost:3000. Para comprobar la conexión, http://localhost:3000/api/salud debe responder `"bd": "conectada"`.
+
+Si el puerto 3000 está ocupado por otro programa, cambiar `PORT` en `.env` o abrir con otro puerto: `$env:PORT=3050; npm run demo`.
 
 ### Configuración (`server/.env`)
 
@@ -76,17 +86,20 @@ Los comandos son para Windows.
 | `DB_HOST` · `DB_PORT` | Dirección de la base de datos | `127.0.0.1` · `3306` |
 | `DB_USER` · `DB_PASSWORD` | Usuario de la base de datos | `root` · vacío |
 | `DB_NAME` | Nombre de la base de datos (el mismo que crea `schema.sql`) | `inmo_predict` |
-| `JWT_SECRET` | Clave que firma las sesiones. Obligatoria y privada | la generada en el paso 4 |
-| `JWT_EXPIRA` | Duración de la sesión | `2h` |
+| `JWT_SECRET` | Clave que firma las sesiones. **Obligatoria**: sin ella el servidor no arranca | la generada en el paso 4 |
+| `JWT_EXPIRA` | Duración de la sesión (opcional) | `2h` |
+
+Todo esto es para desarrollo y presentaciones en tu propio equipo: el usuario `root` sin contraseña de XAMPP no debe usarse en un servidor real.
 
 ### Problemas frecuentes
 
 | Mensaje | Solución |
 | --- | --- |
 | `npm` no se puede cargar porque la ejecución de scripts está deshabilitada | Usar la terminal `cmd` en lugar de PowerShell, o escribir `npm.cmd` en vez de `npm` |
+| `No se puede iniciar el servidor: Falta JWT_SECRET` | Hacer los pasos 3 y 4 |
 | `No hay conexión con la base de datos` | Encender MySQL en el panel de XAMPP |
 | `No existe la base inmo_predict` | Hacer el paso 5 |
-| `EADDRINUSE` al iniciar | El puerto 3000 está ocupado: cerrar el otro servidor o cambiar `PORT` en `.env` |
+| `EADDRINUSE` al iniciar | El puerto 3000 está ocupado: cerrar el otro servidor o cambiar el puerto |
 
 ## Usuarios de prueba
 
@@ -105,41 +118,53 @@ Se ejecutan dentro de `server/`.
 
 | Comando | Descripción |
 | --- | --- |
+| `npm run demo` | Carga los datos de prueba y enciende el servidor |
 | `npm run dev` | Servidor con recarga automática |
 | `npm start` | Servidor en modo normal |
-| `npm run seed` | Borra los datos y carga 4 usuarios, 24 inmuebles con fotos y 3 consultas |
-| `npm run dataset` | Regenera el dataset de entrenamiento (`client/assets/data/inmuebles.csv`) |
+| `npm run seed` | Borra los datos y carga 4 usuarios, 24 inmuebles con fotos y 3 consultas. No se ejecuta con `NODE_ENV=production` |
+| `npm run dataset` | Regenera el dataset de entrenamiento (`client/assets/data/inmuebles.csv`), siempre idéntico |
+| `npm test` | Ejecuta las pruebas automáticas |
+
+## Pruebas
+
+`npm test` usa el ejecutor de pruebas integrado de Node: no instala nada. Comprueba:
+
+- **El modelo:** recalcula la red sin TensorFlow desde los archivos exportados y verifica los 5 casos del enunciado, el R² y el error en el 20 % de prueba.
+- **La coherencia:** que el esquema SQL, los formularios HTML, el README, la colección de Postman y los datos de prueba coincidan con el contrato.
+- **La API:** cabeceras de seguridad, rutas protegidas, validaciones, filtros, comparables y el bloqueo del ingreso. Solo lee de la base de datos; se omite si MySQL no está encendido.
+- **El cliente:** las funciones de precios, monedas y fechas.
 
 ## Modelo
 
 Red neuronal densa de 6 entradas (superficie, habitaciones, año de construcción y la zona en tres columnas) con capas de 16 y 8 neuronas y 1 salida: el precio. Se entrena con un dataset **sintético** de 2000 filas calibrado con los casos de ejemplo del enunciado.
 
-El modelo publicado (versión 1.0.0, en `client/assets/model/`) obtiene en los datos de prueba un R² de 0,9869 y un error medio de USD 16 108.
+El modelo publicado (versión 1.0.0, en `client/assets/model/`) obtiene en los datos de prueba un R² de 0,9869 y un error medio de USD 16 108 (4,42 % del precio medio). Los 5 casos del enunciado quedan dentro de ±10 %. Todo está explicado en el [informe del modelo](docs/informe-modelo.md), y la página **El modelo** de la aplicación los recalcula en vivo.
 
-Para reentrenarlo, ingresar como administrador y abrir **Entrenar modelo**: se cargan los datos, se entrena, se compara con una regresión lineal y con la versión publicada, y se descargan los archivos del modelo nuevo.
+Para reentrenarlo, ingresar como administrador y abrir **Entrenar modelo**: se cargan los datos, se entrena, se compara con una regresión lineal y con la versión publicada, y se descargan los archivos del modelo nuevo. Del catálogo solo entran los inmuebles cuyo precio pedido está entre 0,5 y 1,5 veces su tasación.
 
 ## Estructura
 
 ```text
 Sit-web-inmuebles/
 ├── client/                    frontend: lo que recibe el navegador (HTML, CSS y JS)
-│   ├── *.html                 páginas: catálogo, detalle, login, registro, predecir, publicar, panel
+│   ├── *.html                 páginas: catálogo, detalle, login, registro, estimar, publicar, panel y modelo
 │   ├── admin/                 entrenamiento del modelo (solo admin)
 │   ├── assets/
-│   │   ├── css/               variables.css (sistema visual) y estilos.css
+│   │   ├── css/               variables.css (colores, fuentes, tema oscuro) y estilos.css
 │   │   ├── data/              inmuebles.csv (dataset de entrenamiento)
-│   │   ├── img/               imagen de respaldo y fotos de los datos de prueba (seed/)
-│   │   └── model/             modelo exportado: JSON, pesos y normalización
+│   │   ├── img/               ícono, silueta de la portada, imagen de respaldo y fotos de los datos de prueba
+│   │   ├── model/             modelo exportado: JSON, pesos y normalización
+│   │   └── vendor/            Bootstrap, iconos, fuentes, TensorFlow.js y Papa Parse, copiados para trabajar sin internet
 │   └── js/
-│       ├── api.js · auth.js · config.js   conexión con la API, sesión y configuración
-│       ├── components/        piezas reutilizables: navbar, tarjeta, avisos, ver contraseña
-│       ├── ml/                predicción y preprocesamiento con TensorFlow.js
+│       ├── api.js · auth.js · config.js · tema.js   conexión con la API, sesión, configuración y tema
+│       ├── components/        piezas reutilizables: navbar, pie, tarjeta, galería de imágenes, avisos
+│       ├── ml/                predicción, explicación y preprocesamiento con TensorFlow.js
 │       ├── pages/             un script por página
-│       └── utils/             formatos y formularios
+│       └── utils/             formatos, preferencias y formularios
 ├── server/                    backend: API REST con Node.js y Express (MVC)
 │   ├── index.js               arranca el servidor
 │   ├── app.js                 configura Express: seguridad, archivos estáticos, rutas y errores
-│   ├── config/                conexión a la base de datos y puerto
+│   ├── config/                conexión a la base de datos, puerto y variables de entorno
 │   ├── routes/                URL → controlador
 │   ├── controllers/           lógica de cada endpoint
 │   ├── models/                consultas SQL parametrizadas
@@ -148,11 +173,13 @@ Sit-web-inmuebles/
 │   ├── database/              schema.sql, seed.js, datos-prueba.js y el diagrama ER
 │   ├── postman/               colección para probar la API
 │   ├── scripts/               generar-dataset.js (dataset sintético de entrenamiento)
+│   ├── test/                  pruebas automáticas (npm test)
 │   ├── uploads/               fotos subidas (se crea al iniciar; no se versiona)
 │   ├── .env.example           plantilla de configuración (el .env real no se sube)
 │   └── package.json           dependencias y comandos del servidor
 ├── shared/
 │   └── contrato.js            nombres, valores y límites que usan client y server
+├── docs/                      informe, manual, arquitectura, guion, preguntas y presentación
 ├── .editorconfig · .prettierrc · .gitattributes   mismo formato de código en las 3 PCs
 └── .gitignore · README.md
 ```
@@ -181,13 +208,14 @@ Todas las respuestas tienen la forma `{ ok, data, mensaje }` o `{ ok: false, err
 | POST | `/api/auth/login` | Público | Inicio de sesión; devuelve un token JWT |
 | GET | `/api/auth/perfil` | Token | Datos del usuario autenticado |
 | GET | `/api/inmuebles` | Público | Catálogo de inmuebles publicados. Filtros opcionales: `tipo_inmueble`, `zona`, `distrito`, `precio_min`, `precio_max`; `orden` (`recientes`, `precio_asc`, `precio_desc`) y `pagina`. Devuelve `items`, `pagina`, `por_pagina` y `total` |
+| GET | `/api/inmuebles/comparables` | Público | Hasta 3 inmuebles publicados de la misma `zona` y con `superficie_m2` parecida (±25 %). Acepta `excluir` con el id de un inmueble |
 | GET | `/api/inmuebles/mios` | Token | Inmuebles del usuario autenticado en todos los estados, los más recientes primero |
 | GET | `/api/inmuebles/:id_inmueble` | Público | Detalle de un inmueble publicado, con sus fotos y el contacto del propietario |
 | POST | `/api/inmuebles` | Token | Publica un inmueble. Se envía como `multipart/form-data`, con los datos del inmueble y hasta 5 fotos (JPG, PNG o WebP de máximo 2 MB) en el campo `fotos` |
 | PATCH | `/api/inmuebles/:id_inmueble/estado` | Dueño | Cambia el `estado` (`publicado`, `pausado` o `vendido`). Devuelve `id_inmueble` y `estado` |
 | POST | `/api/predicciones` | Token | Guarda una consulta de precio: `superficie_m2`, `num_habitaciones`, `zona`, `anio_construccion`, `precio_estimado_usd` y `version_modelo`. Devuelve `id_prediccion` |
 | GET | `/api/predicciones/mias` | Token | Consultas del usuario autenticado, las más recientes primero |
-| GET | `/api/dataset/entrenamiento` | Admin | Filas del catálogo (`superficie_m2`, `num_habitaciones`, `zona`, `anio_construccion`, `precio_venta_usd`) para reentrenar el modelo |
+| GET | `/api/dataset/entrenamiento` | Admin | Filas del catálogo (`superficie_m2`, `num_habitaciones`, `zona`, `anio_construccion`, `precio_venta_usd`) para reentrenar el modelo. Deja fuera los precios muy alejados de la tasación |
 
 ## Colección de Postman
 
