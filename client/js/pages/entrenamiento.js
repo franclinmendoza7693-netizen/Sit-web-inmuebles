@@ -2,9 +2,9 @@
 // Entrenamiento y reentrenamiento del modelo (admin/entrenamiento.html)
 // ---------------------------------------------------------------------
 // tf (TensorFlow.js), tfvis (tfjs-vis) y Papa (Papa Parse) llegan como
-// globales por CDN desde el HTML: no se importan.
+// globales desde client/assets/vendor (las carga el HTML): no se importan.
 // =====================================================================
-import { renderNavbar } from '../components/navbar.js';
+import { iniciarLayout } from '../components/layout.js';
 import { protegerPagina } from '../auth.js';
 import { api } from '../api.js';
 import { NORMALIZACION_URL } from '../config.js';
@@ -22,7 +22,7 @@ import { CASOS_ENUNCIADO } from '../ml/casos-enunciado.js';
 
 const RUTA_CSV = '/assets/data/inmuebles.csv';
 
-if (protegerPagina({ rol: ROL_ADMIN })) renderNavbar();
+if (protegerPagina({ rol: ROL_ADMIN })) iniciarLayout();
 
 const estado = {
   filas: null,
@@ -103,7 +103,6 @@ async function cargarDatos() {
     mostrarCasosEnunciado(datos.normalizacion);
     mostrarGraficos(validas);
 
-    globalThis.inmoDatos = datos;
     $('btn-entrenar').disabled = false;
   } catch (error) {
     txtEstado.textContent = `✖ ${error.message}`;
@@ -347,6 +346,7 @@ async function exportarArchivos() {
         mae_usd: estado.metricasRed.mae,
         rmse_usd: estado.metricasRed.rmse,
         r2: estado.metricasRed.r2,
+        error_pct: estado.metricasRed.errorPct,
       },
     };
 
@@ -369,8 +369,47 @@ async function exportarArchivos() {
 // =====================================================================
 // Vistas auxiliares
 // =====================================================================
+function contenedorDeEvaluacion() {
+  let contenedor = $('resultados-evaluacion');
+  if (!contenedor) {
+    contenedor = document.createElement('div');
+    contenedor.id = 'resultados-evaluacion';
+    zonaMetricas.append(contenedor);
+  }
+  contenedor.replaceChildren();
+  return contenedor;
+}
+
+function tarjetaDeMetrica(titulo, valor, detalle, cumple) {
+  const col = document.createElement('div');
+  col.className = 'col-6 col-lg-3';
+  const caja = document.createElement('div');
+  caja.className = `ip-stat${cumple === false ? ' ip-stat--alerta' : ''}`;
+  const etiquetaTitulo = document.createElement('span');
+  etiquetaTitulo.textContent = titulo;
+  const cifra = document.createElement('strong');
+  cifra.textContent = valor;
+  const nota = document.createElement('small');
+  nota.textContent = detalle;
+  caja.append(etiquetaTitulo, cifra, nota);
+  col.append(caja);
+  return col;
+}
+
 function mostrarResultadosEvaluacion(casos) {
-  agregarTitulo(zonaMetricas, 'Comparativa de Modelos en Test (20% no visto)');
+  const destino = contenedorDeEvaluacion();
+
+  const tarjetas = document.createElement('div');
+  tarjetas.className = 'row g-3 mb-3';
+  tarjetas.append(
+    tarjetaDeMetrica('R² de la red', String(estado.metricasRed.r2), 'Meta: mayor que 0,90', estado.metricasRed.r2 >= 0.9),
+    tarjetaDeMetrica('Error medio (MAE)', formatoDolar.format(estado.metricasRed.mae), `${estado.metricasRed.errorPct} % del precio medio`, estado.metricasRed.errorPct < 6),
+    tarjetaDeMetrica('R² regresión lineal', String(estado.metricasLineaBase.r2), 'Línea base de comparación'),
+    tarjetaDeMetrica('Casos del enunciado', `${casos.filter((c) => c.cumple).length} / ${casos.length}`, 'Dentro de ±10 %', casos.every((c) => c.cumple)),
+  );
+  destino.append(tarjetas);
+
+  agregarTitulo(destino, 'Comparativa de Modelos en Test (20% no visto)');
 
   const red = estado.metricasRed;
   const lb = estado.metricasLineaBase;
@@ -394,11 +433,11 @@ function mostrarResultadosEvaluacion(casos) {
       ],
     ]
   );
-  zonaMetricas.append(tablaComp);
+  destino.append(tablaComp);
 
-  mostrarComparativaVersionActual(red);
+  mostrarComparativaVersionActual(red, destino);
 
-  agregarTitulo(zonaMetricas, 'Casos de Aceptación del Enunciado (Tolerancia ±10 %)');
+  agregarTitulo(destino, 'Casos de Aceptación del Enunciado (Tolerancia ±10 %)');
   const tablaCasos = crearTabla(
     ['Superficie', 'Hab.', 'Zona', 'Año', 'Esperado (USD)', 'Predicción Red (USD)', 'Diferencia %', 'Aceptación'],
     casos.map((c) => [
@@ -412,10 +451,10 @@ function mostrarResultadosEvaluacion(casos) {
       c.cumple ? '✔ Cumple (≤ 10%)' : '✖ Fuera de rango',
     ])
   );
-  zonaMetricas.append(tablaCasos);
+  destino.append(tablaCasos);
 }
 
-function mostrarComparativaVersionActual(redNueva) {
+function mostrarComparativaVersionActual(redNueva, destino) {
   const actual = estado.modeloActual?.metricas_test;
   if (!actual) return;
 
@@ -430,7 +469,7 @@ function mostrarComparativaVersionActual(redNueva) {
     ? `✔ Mejora frente a la versión publicada (v${versionActual}: R² ${actual.r2}, MAE ${formatoDolar.format(actual.mae_usd)}). Apto para publicar.`
     : `⚠ No supera todas las métricas de la versión publicada (v${versionActual}: R² ${actual.r2}, MAE ${formatoDolar.format(actual.mae_usd)}). Revisa si conviene publicarlo.`;
 
-  zonaMetricas.append(caja);
+  destino.append(caja);
 }
 
 function mostrarResumen(resumen) {
@@ -519,7 +558,7 @@ function crearTabla(encabezados, filas) {
   const envoltura = document.createElement('div');
   envoltura.className = 'table-responsive mb-3';
   const tabla = document.createElement('table');
-  tabla.className = 'table table-sm table-striped align-middle mb-0';
+  tabla.className = 'table table-sm ip-tabla align-middle mb-0';
   const thead = tabla.createTHead().insertRow();
   for (const e of encabezados) {
     const th = document.createElement('th');

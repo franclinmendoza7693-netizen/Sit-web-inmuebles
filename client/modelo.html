@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>El modelo · InmoPredict</title>
+  <meta name="description" content="Cómo funciona la red neuronal de InmoPredict: arquitectura, métricas y prueba en vivo con los casos del enunciado.">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/icono.svg">
+  <script src="/js/tema.js"></script>
+  <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="/assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/estilos.css">
+</head>
+<body>
+  <a class="visually-hidden-focusable ip-saltar" href="#contenido">Saltar al contenido</a>
+  <header id="navbar"></header>
+
+  <main id="contenido" class="container py-4">
+    <header class="ip-encabezado-pagina">
+      <div>
+        <h1 class="ip-titulo-pagina">Cómo funciona el modelo</h1>
+        <p class="ip-subtitulo-pagina">Una red neuronal que se ejecuta en tu navegador con TensorFlow.js y estima el precio de venta a partir de cuatro datos.</p>
+      </div>
+      <span class="ip-pastilla" id="modelo-version"><i class="bi bi-cpu" aria-hidden="true"></i> Modelo</span>
+    </header>
+
+    <section class="row g-3 mb-4" aria-label="Métricas del modelo" id="metricas-resumen">
+      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-bullseye" aria-hidden="true"></i><span>R² en datos de prueba</span><strong id="m-r2">—</strong><small>Meta: mayor que 0,90</small></div></div>
+      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-rulers" aria-hidden="true"></i><span>Error medio</span><strong id="m-mae">—</strong><small id="m-error-pct"></small></div></div>
+      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-database" aria-hidden="true"></i><span>Filas de entrenamiento</span><strong id="m-filas">—</strong><small>Dataset sintético</small></div></div>
+      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Parámetros</span><strong>257</strong><small>6 → 16 → 8 → 1</small></div></div>
+    </section>
+
+    <div class="row g-4 mb-4">
+      <div class="col-lg-7">
+        <section class="ip-panel h-100">
+          <h2 class="ip-titulo-bloque">La red neuronal</h2>
+          <div id="diagrama-red" class="ip-diagrama-red"></div>
+        </section>
+      </div>
+      <div class="col-lg-5">
+        <section class="ip-panel h-100">
+          <h2 class="ip-titulo-bloque">Qué entra y qué sale</h2>
+          <ul class="ip-lista-limpia">
+            <li><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i><span><strong>Superficie</strong> en m².</span></li>
+            <li><i class="bi bi-door-open" aria-hidden="true"></i><span><strong>Número de habitaciones.</strong></span></li>
+            <li><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>Año de construcción.</strong></span></li>
+            <li><i class="bi bi-geo-alt" aria-hidden="true"></i><span><strong>Zona</strong>: centro, suburbio o rural, como tres entradas de 0 o 1.</span></li>
+            <li><i class="bi bi-cash-coin" aria-hidden="true"></i><span><strong>Salida:</strong> el precio de venta en dólares; los soles se calculan en pantalla.</span></li>
+          </ul>
+          <p class="ip-nota mb-0">El modelo se descarga una vez y predice en tu equipo: los datos del inmueble no viajan al servidor para estimar el precio.</p>
+        </section>
+      </div>
+    </div>
+
+    <section class="ip-panel mb-4" aria-labelledby="titulo-casos">
+      <h2 class="ip-titulo-bloque" id="titulo-casos">Prueba en vivo con los 5 casos del enunciado</h2>
+      <p class="ip-nota">Cada fila la calcula ahora mismo el modelo en tu navegador. Se acepta una diferencia de hasta ±10 % frente al precio de la tabla.</p>
+      <div class="table-responsive">
+        <table class="table ip-tabla align-middle mb-0" id="tabla-casos">
+          <thead>
+            <tr><th scope="col">Superficie</th><th scope="col">Hab.</th><th scope="col">Zona</th><th scope="col">Año</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Predicción</th><th scope="col" class="text-end">Diferencia</th><th scope="col">Resultado</th></tr>
+          </thead>
+          <tbody id="cuerpo-casos"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <section class="ip-panel h-100">
+          <h2 class="ip-titulo-bloque">De dónde salen los datos</h2>
+          <p>La tabla del enunciado solo trae 5 inmuebles, muy pocos para entrenar una red. Por eso el modelo se entrenó con <strong>2 000 inmuebles sintéticos</strong>: se generan con una fórmula calibrada con esas 5 filas, más un ruido de ±8 % que imita la variación real de los precios.</p>
+          <p class="mb-0">El administrador puede reentrenar el modelo sumando los inmuebles publicados en el catálogo. Esos datos reales se filtran para descartar precios muy alejados de la tasación antes de entrenar.</p>
+        </section>
+      </div>
+      <div class="col-lg-6">
+        <section class="ip-panel h-100">
+          <h2 class="ip-titulo-bloque">Límites que conviene conocer</h2>
+          <ul class="ip-lista-limpia">
+            <li><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>Entrenó con superficies de <strong id="l-superficie">40 a 400</strong> m², hasta 6 habitaciones y años de 1970 a 2025. Fuera de ese rango avisa que la estimación es menos confiable.</span></li>
+            <li><i class="bi bi-percent" aria-hidden="true"></i><span>El rango que muestra la estimación es el error medio del modelo, proporcional al precio.</span></li>
+            <li><i class="bi bi-building" aria-hidden="true"></i><span>Está pensado para vivienda en venta: casas y departamentos.</span></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/assets/vendor/tensorflow/tf.min.js"></script>
+  <script type="module" src="/js/pages/modelo.js"></script>
+</body>
+</html>
