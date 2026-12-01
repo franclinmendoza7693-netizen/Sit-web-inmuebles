@@ -93,9 +93,15 @@ export function vectorizar(fila, norm) {
   });
 }
 
+// El dataset llega hasta el año anterior: un inmueble del año en curso no debe disparar el aviso
+const TOLERANCIA_SUPERIOR = { anio_construccion: 1 };
+
 // ¿El inmueble está dentro del rango con el que se entrenó? (para el aviso de baja confianza)
 export function fueraDeRango(fila, norm) {
-  return COLUMNAS_NUMERICAS.some((c) => Number(fila[c]) < norm.min[c] || Number(fila[c]) > norm.max[c]);
+  return COLUMNAS_NUMERICAS.some((c) => {
+    const valor = Number(fila[c]);
+    return valor < norm.min[c] || valor > norm.max[c] + (TOLERANCIA_SUPERIOR[c] ?? 0);
+  });
 }
 
 // ---------- Todo junto ----------
