@@ -1,72 +1,97 @@
-import { formatearUSD, formatearPEN, etiqueta } from '../utils/formato.js';
+import {
+  codigoAviso,
+  diferenciaConTasacion,
+  esBuenPrecio,
+  esNuevo,
+  etiqueta,
+  formatearPrecio,
+  inicial,
+  tiempoRelativo,
+} from '../utils/formato.js';
+import { leerMoneda } from '../utils/preferencias.js';
+import { crearImagen } from './imagen.js';
 
-export function crearCardInmueble(inmueble) {
-  const card = document.createElement('article');
-  card.className = 'card h-100 ip-card-inmueble border-0';
+function crearElemento(etiquetaHtml, clase, texto) {
+  const elemento = document.createElement(etiquetaHtml);
+  if (clase) elemento.className = clase;
+  if (texto !== undefined) elemento.textContent = texto;
+  return elemento;
+}
 
-  const boxFoto = document.createElement('div');
-  boxFoto.className = 'ip-card-foto';
+function crearDato(icono, texto) {
+  const li = crearElemento('li');
+  const i = crearElemento('i', `bi ${icono}`);
+  i.setAttribute('aria-hidden', 'true');
+  li.append(i, document.createTextNode(` ${texto}`));
+  return li;
+}
 
-  const img = document.createElement('img');
-  img.src = inmueble.foto_principal || '/assets/img/sin-foto.svg';
-  img.alt = inmueble.titulo || 'Propiedad';
-  img.loading = 'lazy';
-  img.onerror = () => { img.src = '/assets/img/sin-foto.svg'; };
-  boxFoto.appendChild(img);
+function crearEtiquetas(inmueble) {
+  const contenedor = crearElemento('div', 'ip-card__etiquetas');
+  if (esNuevo(inmueble.fecha_publicacion)) {
+    contenedor.append(crearElemento('span', 'ip-chip ip-chip--nuevo', 'Nuevo'));
+  }
+  if (esBuenPrecio(inmueble.precio_venta_usd, inmueble.precio_estimado_usd)) {
+    const diferencia = diferenciaConTasacion(inmueble.precio_venta_usd, inmueble.precio_estimado_usd);
+    const chip = crearElemento('span', 'ip-chip ip-chip--precio', `Bajo la tasación ${Math.round(Math.abs(diferencia) * 100)} %`);
+    chip.title = 'Piden menos de lo que estima el modelo de IA';
+    contenedor.append(chip);
+  }
+  return contenedor;
+}
 
-  const badge = document.createElement('span');
-  badge.className = 'badge ip-badge-tipo text-uppercase';
-  const tipoTxt = etiqueta(inmueble.tipo_inmueble || 'Inmueble');
-  const zonaTxt = etiqueta(inmueble.zona || '');
-  badge.textContent = zonaTxt ? `${tipoTxt} · ${zonaTxt}` : tipoTxt;
-  boxFoto.appendChild(badge);
+// modo: 'cuadricula' (vertical) o 'lista' (horizontal). Todos los datos entran con textContent.
+// enlace: false deja la tarjeta sin el vínculo al detalle (el panel pone sus propios controles).
+export function crearCardInmueble(inmueble, { modo = 'cuadricula', moneda = leerMoneda(), enlace = true } = {}) {
+  const card = crearElemento('article', `ip-card${modo === 'lista' ? ' ip-card--lista' : ''}`);
 
-  card.appendChild(boxFoto);
+  const foto = crearElemento('div', 'ip-card__foto');
+  foto.append(crearImagen(inmueble.foto_principal, inmueble.titulo || 'Propiedad'));
+  const tipo = [etiqueta(inmueble.tipo_inmueble), etiqueta(inmueble.zona)].filter(Boolean).join(' · ');
+  foto.append(
+    crearElemento('span', 'ip-chip ip-chip--tipo', tipo || 'Inmueble'),
+    crearElemento('span', 'ip-card__cod', codigoAviso(inmueble.id_inmueble)),
+    crearEtiquetas(inmueble),
+  );
 
-  const body = document.createElement('div');
-  body.className = 'card-body p-3 d-flex flex-column';
+  const cuerpo = crearElemento('div', 'ip-card__cuerpo');
+  const precio = formatearPrecio(inmueble.precio_venta_usd, moneda);
+  const ubicacion = [inmueble.distrito, inmueble.provincia].filter(Boolean).join(', ');
 
-  const precioUsd = document.createElement('div');
-  precioUsd.className = 'ip-precio';
-  precioUsd.textContent = formatearUSD(inmueble.precio_venta_usd);
-  body.appendChild(precioUsd);
+  const datos = crearElemento('ul', 'ip-card__datos');
+  datos.append(
+    crearDato('bi-arrows-angle-expand', `${inmueble.superficie_m2 || 0} m²`),
+    crearDato('bi-door-open', `${inmueble.num_habitaciones || 0} hab.`),
+    crearDato('bi-calendar3', `${inmueble.anio_construccion || '-'}`),
+  );
 
-  const precioPen = document.createElement('div');
-  precioPen.className = 'ip-precio-pen small mb-2';
-  precioPen.textContent = formatearPEN(inmueble.precio_venta_usd);
-  body.appendChild(precioPen);
+  const pie = crearElemento('div', 'ip-card__pie');
+  const avatar = crearElemento('span', 'ip-avatar ip-avatar--sm', inicial(inmueble.contacto_nombres));
+  avatar.setAttribute('aria-hidden', 'true');
+  const autor = [inmueble.contacto_nombres, tiempoRelativo(inmueble.fecha_publicacion)].filter(Boolean).join(' · ');
+  pie.append(avatar, crearElemento('span', 'ip-card__autor', autor));
 
-  const titulo = document.createElement('h2');
-  titulo.className = 'h6 card-title text-truncate mb-1';
-  titulo.textContent = inmueble.titulo || 'Sin título';
-  body.appendChild(titulo);
+  const ubicacionTexto = crearElemento('p', 'ip-card__ubicacion');
+  const iconoUbicacion = crearElemento('i', 'bi bi-geo-alt-fill');
+  iconoUbicacion.setAttribute('aria-hidden', 'true');
+  ubicacionTexto.append(iconoUbicacion, document.createTextNode(` ${ubicacion || 'Sin ubicación'}`));
 
-  const ubicacion = document.createElement('p');
-  ubicacion.className = 'ip-ubicacion small mb-2 text-truncate';
-  const dist = inmueble.distrito || '';
-  const prov = inmueble.provincia || '';
-  ubicacion.textContent = dist && prov ? `📍 ${dist}, ${prov}` : (dist ? `📍 ${dist}` : '📍 Sin ubicación');
-  body.appendChild(ubicacion);
+  cuerpo.append(
+    crearElemento('div', 'ip-card__precio', precio.principal),
+    crearElemento('div', 'ip-card__precio-alt', precio.secundario),
+    crearElemento('h2', 'ip-card__titulo', inmueble.titulo || 'Sin título'),
+    ubicacionTexto,
+    datos,
+    pie,
+  );
 
-  const datos = document.createElement('div');
-  datos.className = 'ip-datos small mt-auto pt-2 border-top d-flex justify-content-between';
-  
-  const m2 = document.createElement('span');
-  m2.textContent = `${inmueble.superficie_m2 || 0} m²`;
-  
-  const hab = document.createElement('span');
-  hab.textContent = `${inmueble.num_habitaciones || 0} hab.`;
+  if (enlace) {
+    const vinculo = crearElemento('a', 'stretched-link');
+    vinculo.href = `/detalle.html?id=${inmueble.id_inmueble}`;
+    vinculo.setAttribute('aria-label', `Ver detalles de ${inmueble.titulo || 'propiedad'}`);
+    cuerpo.append(vinculo);
+  }
 
-  datos.appendChild(m2);
-  datos.appendChild(hab);
-  body.appendChild(datos);
-
-  const link = document.createElement('a');
-  link.href = `/detalle.html?id=${inmueble.id_inmueble}`;
-  link.className = 'stretched-link';
-  link.setAttribute('aria-label', `Ver detalles de ${inmueble.titulo || 'propiedad'}`);
-  body.appendChild(link);
-
-  card.appendChild(body);
+  card.append(foto, cuerpo);
   return card;
 }
