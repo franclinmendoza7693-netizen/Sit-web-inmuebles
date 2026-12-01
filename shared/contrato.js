@@ -76,7 +76,17 @@ export const STORAGE = {
   TOKEN: 'ip_token', // localStorage
   USUARIO: 'ip_usuario', // localStorage
   PREDICCION_PENDIENTE: 'ip_prediccion', // sessionStorage: lleva datos de predecir → publicar
+  MONEDA: 'ip_moneda', // localStorage: moneda en que se muestran los precios
+  VISTA: 'ip_vista', // localStorage: catálogo en cuadrícula o en lista
+  TEMA: 'ip_tema', // localStorage: apariencia clara u oscura
 };
+
+// ---------- Presentación ----------
+export const MONEDAS = ['USD', 'PEN'];
+export const VISTAS = ['cuadricula', 'lista'];
+export const TEMAS = ['claro', 'oscuro'];
+export const DIAS_NUEVO = 7; // un inmueble publicado hace menos días lleva la etiqueta «Nuevo»
+export const UMBRAL_BUEN_PRECIO = 0.03; // pedir al menos 3 % menos que la tasación lo marca como buen precio
 
 // ---------- API ----------
 export const CODIGOS_ERROR = [
