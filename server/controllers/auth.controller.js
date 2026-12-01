@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { configuracionJwt } from '../config/entorno.js';
 import { ok, creado, fallo } from '../utils/respuesta.js';
 import * as Usuario from '../models/usuario.model.js';
 
@@ -51,7 +52,8 @@ export async function login(req, res) {
 
   // El token lleva solo lo necesario; nunca el hash ni datos sensibles
   const datos = { id_usuario: usuario.id_usuario, dni: usuario.dni, nombres: usuario.nombres, rol: usuario.rol };
-  const token = jwt.sign(datos, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRA });
+  const { secreto, expira } = configuracionJwt();
+  const token = jwt.sign(datos, secreto, { expiresIn: expira });
 
   return ok(res, { token, usuario: datos }, 'Sesión iniciada');
 }
