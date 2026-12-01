@@ -19,6 +19,7 @@ import { validar } from '../middlewares/validar.js';
 import { exigirValoresSimples } from '../middlewares/valores-simples.js';
 import {
   cambiarEstado,
+  comparables,
   crear,
   detalle,
   listar,
@@ -72,6 +73,21 @@ const reglasListado = [
     .toInt(),
 ];
 
+const reglasComparables = [
+  query('zona').isIn(ZONAS).withMessage(`Debe ser una de: ${ZONAS.join(', ')}`),
+  query('superficie_m2')
+    .isFloat(LIMITES.superficie_m2)
+    .withMessage(entre(LIMITES.superficie_m2))
+    .bail()
+    .toFloat(),
+  query('excluir')
+    .optional(opcional)
+    .isInt({ min: 1 })
+    .withMessage('Debe ser un entero positivo')
+    .bail()
+    .toInt(),
+];
+
 const reglasDetalle = [
   param('id_inmueble').isInt({ min: 1 }).withMessage('Debe ser un entero positivo').bail().toInt(),
 ];
@@ -119,6 +135,8 @@ const reglasPublicar = [
 ];
 
 router.get('/', reglasListado, validar, listar);
+// "/comparables" y "/mios" van antes de "/:id_inmueble"; si no, se leerían como un id
+router.get('/comparables', reglasComparables, validar, comparables);
 // Orden: token → fotos → reglas. Si algo falla después de subir las fotos, se borran del disco.
 // Los valores se revisan otra vez porque en multipart los campos recién existen tras multer.
 router.post(
@@ -131,7 +149,6 @@ router.post(
   validar,
   crear,
 );
-// "/mios" va antes de "/:id_inmueble"; si no, "mios" se leería como un id
 router.get('/mios', verificarToken, listarMios);
 router.get('/:id_inmueble', reglasDetalle, validar, detalle);
 router.patch('/:id_inmueble/estado', verificarToken, reglasEstado, validar, cambiarEstado);
