@@ -9,6 +9,7 @@
     "dev": "nodemon --watch . --watch ../shared index.js",
     "start": "node index.js",
     "seed": "node database/seed.js",
+    "demo": "node database/seed.js && node index.js",
     "dataset": "node scripts/generar-dataset.js"
   },
   "engines": {

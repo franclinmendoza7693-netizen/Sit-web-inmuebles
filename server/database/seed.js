@@ -127,6 +127,14 @@ function explicarError(err) {
 }
 
 async function main() {
+  // Borra todas las tablas: nunca debe correr sobre una base con datos reales
+  if (process.env.NODE_ENV === 'production') {
+    console.error('✖ npm run seed borra todos los datos y no se ejecuta con NODE_ENV=production.');
+    process.exitCode = 1;
+    await pool.end();
+    return;
+  }
+
   let conexion;
   try {
     conexion = await pool.getConnection();
