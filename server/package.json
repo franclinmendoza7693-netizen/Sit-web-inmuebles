@@ -10,7 +10,8 @@
     "start": "node index.js",
     "seed": "node database/seed.js",
     "demo": "node database/seed.js && node index.js",
-    "dataset": "node scripts/generar-dataset.js"
+    "dataset": "node scripts/generar-dataset.js",
+    "test": "node --import ./test/registrar-hook.mjs --test \"test/*.test.js\""
   },
   "engines": {
     "node": ">=22"
