@@ -1,5 +1,6 @@
 // Acceso a la tabla usuarios
 // Solo consultas parametrizadas con pool.execute(sql, [valores]).
+import { ROL_PROPIETARIO } from '../../shared/contrato.js';
 import { pool } from '../config/db.js';
 
 // Columnas que se pueden mostrar: NUNCA incluir password_hash aquí
@@ -28,7 +29,7 @@ export async function existeDni(dni) {
 }
 
 // Devuelve el usuario creado (sin password_hash)
-export async function crear({ dni, nombres, apellidos, telefono, email, password_hash, rol = 'propietario' }) {
+export async function crear({ dni, nombres, apellidos, telefono, email, password_hash, rol = ROL_PROPIETARIO }) {
   const [resultado] = await pool.execute(
     `INSERT INTO usuarios (dni, nombres, apellidos, telefono, email, password_hash, rol)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
