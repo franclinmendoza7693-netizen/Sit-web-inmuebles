@@ -10,13 +10,18 @@ const ORDEN_SQL = {
 };
 export const ORDEN_POR_DEFECTO = 'recientes';
 
-// Columnas de cada item de un listado; foto_principal es la foto de orden 1, o null
+// Columnas de cada item de un listado; foto_principal es la foto de orden 1, o null.
+// Del dueño solo sale el nombre de pila para mostrar quién publica: nunca dni ni teléfono.
 const COLUMNAS_LISTADO = `i.id_inmueble, i.titulo, i.tipo_inmueble, i.zona, i.region, i.provincia,
-  i.distrito, i.superficie_m2, i.num_habitaciones, i.anio_construccion, i.precio_venta_usd,
+  i.distrito, i.superficie_m2, i.num_habitaciones, i.num_banos, i.anio_construccion, i.precio_venta_usd,
   i.precio_estimado_usd, i.estado,
   (SELECT f.ruta FROM fotos_inmueble f
     WHERE f.id_inmueble = i.id_inmueble AND f.orden = 1 LIMIT 1) AS foto_principal,
+  (SELECT u.nombres FROM usuarios u WHERE u.id_usuario = i.id_usuario) AS contacto_nombres,
   i.fecha_publicacion`;
+
+// Un comparable tiene la misma zona y una superficie parecida
+const MARGEN_SUPERFICIE_COMPARABLES = 0.25;
 
 // En LIKE, "%" y "_" son comodines: se escapan para que el distrito se busque tal cual se escribió
 const escaparLike = (texto) => texto.replace(/[\\%_]/g, '\\$&');
@@ -67,6 +72,31 @@ export async function listarPublicados({ filtros, orden, pagina, porPagina }) {
   return { items, total };
 }
 
+// Inmuebles publicados de la misma zona con superficie parecida (±25 %), los más cercanos primero.
+// "excluir" deja fuera al propio inmueble cuando se piden los similares de uno ya publicado.
+export async function listarComparables({ zona, superficie_m2, excluir, limite }) {
+  const valores = [
+    zona,
+    superficie_m2 * (1 - MARGEN_SUPERFICIE_COMPARABLES),
+    superficie_m2 * (1 + MARGEN_SUPERFICIE_COMPARABLES),
+  ];
+  let condicionExcluir = '';
+  if (excluir !== undefined) {
+    condicionExcluir = 'AND i.id_inmueble <> ?';
+    valores.push(excluir);
+  }
+  const [items] = await pool.execute(
+    `SELECT ${COLUMNAS_LISTADO}
+       FROM inmuebles i
+      WHERE i.estado = 'publicado' AND i.zona = ?
+        AND i.superficie_m2 BETWEEN ? AND ? ${condicionExcluir}
+      ORDER BY ABS(i.superficie_m2 - ?) ASC, i.id_inmueble DESC
+      LIMIT ?`,
+    [...valores, superficie_m2, limite],
+  );
+  return items;
+}
+
 // Todos los inmuebles del dueño, en cualquier estado, del más reciente al más antiguo
 export async function listarPorUsuario(id_usuario) {
   const [items] = await pool.execute(
@@ -94,12 +124,22 @@ export async function actualizarEstado(id_inmueble, estado) {
   ]);
 }
 
-// Los datos del catálogo con los que se reentrena el modelo: las 4 entradas y el precio pedido
+// Cuánto puede alejarse el precio pedido de la tasación para entrar al reentrenamiento. Cualquier
+// propietario fija su precio: sin este filtro, un aviso de USD 5 000 000 por 20 m² contaminaría
+// el modelo. Los inmuebles sin tasación (publicados sin predecir) entran sin filtro.
+const RAZON_MINIMA_ENTRENAMIENTO = 0.5;
+const RAZON_MAXIMA_ENTRENAMIENTO = 1.5;
+
+// Los datos del catálogo con los que se reentrena el modelo: las entradas y el precio pedido
 export async function listarParaEntrenamiento() {
   const [filas] = await pool.execute(
-    `SELECT superficie_m2, num_habitaciones, zona, anio_construccion, precio_venta_usd
+    `SELECT superficie_m2, num_habitaciones, num_banos, zona, tipo_inmueble, region, provincia,
+            distrito, anio_construccion, precio_venta_usd
        FROM inmuebles
+      WHERE precio_estimado_usd IS NULL
+         OR precio_venta_usd BETWEEN precio_estimado_usd * ? AND precio_estimado_usd * ?
       ORDER BY id_inmueble`,
+    [RAZON_MINIMA_ENTRENAMIENTO, RAZON_MAXIMA_ENTRENAMIENTO],
   );
   return filas;
 }
@@ -113,9 +153,9 @@ export async function crear(datos, rutasFotos) {
     const [resultado] = await conexion.execute(
       `INSERT INTO inmuebles (id_usuario, titulo, descripcion, tipo_inmueble, zona, region,
                               provincia, distrito, direccion, superficie_m2, num_habitaciones,
-                              anio_construccion, precio_estimado_usd, precio_venta_usd,
-                              version_modelo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              num_banos, anio_construccion, precio_estimado_usd,
+                              precio_venta_usd, version_modelo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         datos.id_usuario,
         datos.titulo,
@@ -128,6 +168,7 @@ export async function crear(datos, rutasFotos) {
         datos.direccion ?? null,
         datos.superficie_m2,
         datos.num_habitaciones,
+        datos.num_banos,
         datos.anio_construccion,
         datos.precio_estimado_usd ?? null,
         datos.precio_venta_usd,
@@ -157,7 +198,8 @@ export async function crear(datos, rutasFotos) {
 export async function buscarPublicadoPorId(id_inmueble) {
   const [filas] = await pool.execute(
     `SELECT i.id_inmueble, i.titulo, i.descripcion, i.tipo_inmueble, i.zona, i.region, i.provincia,
-            i.distrito, i.direccion, i.superficie_m2, i.num_habitaciones, i.anio_construccion,
+            i.distrito, i.direccion, i.superficie_m2, i.num_habitaciones, i.num_banos,
+            i.anio_construccion,
             i.precio_venta_usd, i.precio_estimado_usd, i.version_modelo, i.estado,
             i.fecha_publicacion, u.nombres AS contacto_nombres, u.telefono AS contacto_telefono
        FROM inmuebles i

@@ -1,14 +1,14 @@
 /**
  * InmoPredict — Página de Inicio de Sesión
  */
-import { renderNavbar } from '../components/navbar.js';
+import { iniciarLayout } from '../components/layout.js';
 import { REGEX } from '/shared/contrato.js';
 import { api, ApiError } from '../api.js';
 import { guardarSesion, estaAutenticado } from '../auth.js';
 import { activarVerPassword } from '../components/ver-password.js';
 import { limpiarErrores, pintarErrores } from '../utils/formulario.js';
 
-renderNavbar();
+iniciarLayout();
 
 document.addEventListener('DOMContentLoaded', () => {
   if (estaAutenticado()) {

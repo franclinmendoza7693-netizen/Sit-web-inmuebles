@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { verificarToken } from '../middlewares/auth.js';
 import {
   reglasCaracteristicas,
+  reglasTipoYUbicacion,
   reglaPrecioEstimado,
   reglaVersionModelo,
 } from '../middlewares/reglas-inmueble.js';
@@ -12,6 +13,7 @@ const router = Router();
 
 const reglasPrediccion = [
   ...reglasCaracteristicas,
+  ...reglasTipoYUbicacion,
   reglaPrecioEstimado({ obligatorio: true }),
   reglaVersionModelo({ obligatorio: true }),
 ];
