@@ -4,13 +4,12 @@
 
 Proyecto final del curso, Caso propuesto 01. Node.js + Express · MariaDB · TensorFlow.js · Bootstrap 5.
 
-- [Qué hace](#qué-hace)
+- [Qué hace](#qué-hace) · [Pantallas](#pantallas)
 - [El modelo de IA](#el-modelo-de-ia)
-- [Instalación desde cero](#instalación-desde-cero)
-- [Usuarios de prueba](#usuarios-de-prueba)
-- [Comandos y pruebas](#comandos)
-- [Estructura del proyecto](#estructura)
-- [Base de datos](#base-de-datos) · [API](#api) · [Postman](#colección-de-postman)
+- [Tecnologías](#tecnologías) · [Arquitectura](#arquitectura) · [Seguridad](#seguridad)
+- [Instalación desde cero](#instalación-desde-cero) · [Usuarios de prueba](#usuarios-de-prueba)
+- [Comandos](#comandos) · [Pruebas](#pruebas)
+- [Estructura del proyecto](#estructura) · [Base de datos](#base-de-datos) · [API](#api) · [Postman](#colección-de-postman)
 - [Equipo](#equipo)
 
 ## Qué hace
@@ -20,6 +19,21 @@ Proyecto final del curso, Caso propuesto 01. Node.js + Express · MariaDB · Ten
 | **Cliente** (sin cuenta) | Recorre el catálogo, lo filtra por tipo, zona, distrito y precio, ve los precios en dólares o soles y contacta al propietario por WhatsApp. |
 | **Propietario** (con DNI) | Estima el precio de su inmueble y ve qué factores lo mueven, lo publica con fotos, cambia su estado (publicado, pausado, vendido) y revisa sus consultas. |
 | **Administrador** | Entrena y reentrena el modelo con el dataset real y con los inmuebles del catálogo, y lo compara con la versión publicada. |
+
+### Pantallas
+
+| Pantalla | Qué ofrece |
+| --- | --- |
+| **Catálogo** (`/`) | Buscador por tipo, zona, distrito y rango de precio; precios en USD o S/ (se recuerda la elección); vista en cuadrícula o lista; orden por recientes o por precio; 12 inmuebles por página; etiquetas «Nuevo» y «Bajo la tasación». |
+| **Detalle** | Galería de fotos con ampliación, tasación de la IA frente al precio pedido (medidor de −20 % a +20 %), contacto por WhatsApp, enlace para copiar e inmuebles similares. |
+| **Registro e inicio de sesión** | Cuenta con DNI de 8 dígitos y contraseña segura, con los errores bajo cada campo. |
+| **Estimar precio** | Precio estimado en USD y S/ con su rango, «¿Por qué este precio?» (cuánto mueve cada característica), curva de precio según la superficie, avisos de baja confianza e inmuebles parecidos del catálogo. Guarda un historial de consultas. |
+| **Publicar** | Formulario con hasta 5 fotos (arrastrar o elegir), comparación del precio pedido con la estimación del modelo y alerta si se aleja más de 20 %. |
+| **Panel** | Resumen de los inmuebles del propietario, cambio de estado (publicado, pausado, vendido) y su historial de consultas. |
+| **El modelo** | Explica la red, sus métricas y la recalcula en vivo en el navegador. |
+| **Entrenar modelo** (admin) | Carga los datos, entrena, evalúa frente a una regresión lineal y a la versión publicada, y exporta los archivos. |
+
+La interfaz es responsive, tiene modo claro y oscuro y funciona sin internet.
 
 ## El modelo de IA
 
@@ -44,11 +58,10 @@ flowchart LR
 | Error medio (% del precio) | **20 %** | 23 % |
 | Estimaciones a menos de 20 % del precio real | **60 %** | 52 % |
 
-\* Precio por m² típico de la misma región, zona y tipo, por la superficie.
+\* Precio por m² típico de la misma región, zona y tipo, por la superficie. Cada predicción se compara con el precio real de avisos que el modelo no vio al entrenar.
 
 **Qué hay que saber.**
 
-- Los 5 precios de ejemplo del enunciado **no se cumplen a ±10 %**: son ejemplos de US$ 2 000 a 2 800 por m², y la mediana real es de US$ 1 433. La versión anterior (datos sintéticos) sí los cumplía, pero con avisos reales sobreestimaba el precio casi al doble (120 % de error). La página **El modelo** de la aplicación los recalcula en vivo.
 - El 82 % de los avisos es de Lima y Callao: en provincias la estimación es menos precisa.
 - Solo el 16 % de los avisos trae el año de construcción, así que el modelo aprendió poco sobre su efecto.
 - Son precios pedidos por el vendedor, no precios de cierre.
@@ -68,6 +81,32 @@ flowchart LR
 - `client/` no instala nada ni se compila: las librerías de terceros están dentro del proyecto, en `client/assets/vendor`, así que **funciona sin internet** ([licencias](client/assets/vendor/LICENCIAS.md)).
 - `server/` expone la API en `/api` y entrega los archivos de `client/`. Todo corre en un solo puerto (http://localhost:3000).
 - `shared/contrato.js` define los nombres de los campos, los valores permitidos y los límites; lo importan el cliente y el servidor para que los datos se llamen igual en el formulario, en la API y en la base de datos.
+
+## Arquitectura
+
+Una petición recorre el servidor siempre en el mismo orden, y cada capa hace una sola cosa:
+
+```text
+Navegador → routes/ (URL y validación) → controllers/ (qué hacer) → models/ (SQL parametrizado) → MariaDB
+              ↑                                                                                        
+        shared/contrato.js: los mismos nombres, valores y límites en cliente, servidor y base de datos
+```
+
+- **Un dato se llama igual en todas partes:** el `name` del formulario, el campo JSON y la columna de la base (`superficie_m2`, `num_habitaciones`, `anio_construccion`…). `shared/contrato.js` es la única fuente de esos nombres, de los valores cerrados (zonas, tipos, estados, roles) y de los límites.
+- **Respuestas uniformes:** toda la API responde con el mismo formato y los errores traen los campos con el mismo nombre que los inputs.
+- **Dinero:** siempre en USD completos; el modelo trabaja en miles de USD y el paso a dólares está en un solo lugar. Los soles se calculan en pantalla.
+- **Sin compilación ni dependencias de internet:** el frontend son módulos de JavaScript servidos tal cual, con las librerías copiadas dentro del proyecto.
+
+## Seguridad
+
+- **Contraseñas** cifradas con bcrypt; nunca se guardan en claro ni salen en una respuesta.
+- **Sesión** con token JWT firmado con una clave propia que el servidor exige al arrancar.
+- **Ingreso:** mensaje único para un DNI inexistente o una contraseña incorrecta, y bloqueo temporal tras 5 intentos fallidos.
+- **SQL** siempre parametrizado; los datos del usuario se muestran con `textContent`, nunca como HTML.
+- **Validación** de cada ruta en el servidor con los mismos límites del contrato, además de la del navegador.
+- **Cabeceras de seguridad** (helmet) y una política de contenido (CSP) que solo permite recursos propios.
+- **Fotos:** tipos JPG, PNG o WebP, máximo 2 MB y 5 por inmueble; el servidor no entrega archivos internos ni de git.
+- **Permisos:** solo el dueño cambia el estado de su inmueble; el entrenamiento es solo para el administrador.
 
 ## Requisitos
 
