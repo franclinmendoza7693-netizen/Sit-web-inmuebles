@@ -1,12 +1,11 @@
 // Cabeceras de seguridad (helmet) con su Content-Security-Policy:
-// el navegador solo carga lo propio y las librerías de jsDelivr.
+// el navegador solo carga lo que sirve este mismo servidor. Las librerías de terceros viven en
+// client/assets/vendor, así que no hace falta permitir ninguna CDN.
 import helmet from 'helmet';
-
-const CDN = 'https://cdn.jsdelivr.net';
 
 // TensorFlow.js y tfjs-vis generan código al vuelo y sin 'unsafe-eval' no funcionan:
 // el permiso se concede solo a las páginas que los cargan.
-const PAGINAS_CON_MODELO = ['/predecir.html', '/publicar.html', '/admin/entrenamiento.html'];
+const PAGINAS_CON_MODELO = ['/predecir.html', '/publicar.html', '/modelo.html', '/admin/entrenamiento.html'];
 
 const crearCabeceras = (scriptSrc) =>
   helmet({
@@ -15,8 +14,8 @@ const crearCabeceras = (scriptSrc) =>
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc,
-        styleSrc: ["'self'", CDN, "'unsafe-inline'"],
-        fontSrc: ["'self'", CDN],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
@@ -26,8 +25,8 @@ const crearCabeceras = (scriptSrc) =>
     },
   });
 
-const estrictas = crearCabeceras(["'self'", CDN]);
-const conModelo = crearCabeceras(["'self'", CDN, "'unsafe-eval'"]);
+const estrictas = crearCabeceras(["'self'"]);
+const conModelo = crearCabeceras(["'self'", "'unsafe-eval'"]);
 
 export function cabecerasSeguridad(req, res, next) {
   const aplicar = PAGINAS_CON_MODELO.includes(req.path) ? conModelo : estrictas;

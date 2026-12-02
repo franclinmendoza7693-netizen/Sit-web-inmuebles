@@ -43,6 +43,7 @@ CREATE TABLE inmuebles (
   direccion            VARCHAR(150) NULL,
   superficie_m2        DECIMAL(8,2) NOT NULL,
   num_habitaciones     TINYINT UNSIGNED  NOT NULL,
+  num_banos            TINYINT UNSIGNED  NOT NULL,
   anio_construccion    SMALLINT UNSIGNED NOT NULL,
   precio_estimado_usd  DECIMAL(12,2) NULL,      -- lo que dijo el modelo al publicar
   precio_venta_usd     DECIMAL(12,2) NOT NULL,  -- lo que pide el propietario
@@ -68,8 +69,13 @@ CREATE TABLE fotos_inmueble (
 CREATE TABLE predicciones (
   id_prediccion        INT AUTO_INCREMENT PRIMARY KEY,
   id_usuario           INT NOT NULL,
+  tipo_inmueble        ENUM('casa','departamento') NOT NULL,
+  region               VARCHAR(60)  NOT NULL,
+  provincia            VARCHAR(60)  NOT NULL,
+  distrito             VARCHAR(60)  NOT NULL,
   superficie_m2        DECIMAL(8,2) NOT NULL,
   num_habitaciones     TINYINT UNSIGNED  NOT NULL,
+  num_banos            TINYINT UNSIGNED  NOT NULL,
   zona                 ENUM('centro','suburbio','rural') NOT NULL,
   anio_construccion    SMALLINT UNSIGNED NOT NULL,
   precio_estimado_usd  DECIMAL(12,2) NOT NULL,

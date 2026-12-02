@@ -18,6 +18,20 @@ export async function listar(req, res) {
   return ok(res, { items, pagina, por_pagina: POR_PAGINA, total });
 }
 
+const MAX_COMPARABLES = 3;
+
+// GET /api/inmuebles/comparables?zona=&superficie_m2=&excluir=
+export async function comparables(req, res) {
+  const { zona, superficie_m2, excluir } = matchedData(req, { locations: ['query'] });
+  const items = await Inmueble.listarComparables({
+    zona,
+    superficie_m2,
+    excluir,
+    limite: MAX_COMPARABLES,
+  });
+  return ok(res, { items });
+}
+
 // POST /api/inmuebles (multipart/form-data)
 // matchedData deja pasar solo los campos validados: lo que mande el cliente fuera de la lista
 // (estado, id_usuario…) se ignora. El dueño sale siempre del token.

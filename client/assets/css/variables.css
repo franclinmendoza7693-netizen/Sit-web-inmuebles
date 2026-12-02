@@ -2,32 +2,103 @@
    Sistema visual de InmoPredict
    Todos los colores, tamaños y espacios se definen AQUÍ.
    En el resto del CSS se usan con var(--ip-…), nunca valores sueltos.
+   Los componentes de Bootstrap toman estos valores por sus variables --bs-*.
    ===================================================================== */
-:root {
+@font-face {
+  font-family: 'Inter';
+  src: url('../vendor/fuentes/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Manrope';
+  src: url('../vendor/fuentes/manrope-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+[data-bs-theme='light'] {
   /* ---------- Marca ---------- */
-  --ip-color-primario: #1d3557;          /* navbar, títulos, footer */
-  --ip-color-primario-oscuro: #14253d;
-  --ip-color-primario-claro: #457b9d;    /* enlaces, detalles */
-  --ip-color-primario-suave: #e8eef5;    /* fondos de paneles informativos */
-  --ip-color-acento: #e76f51;            /* precios y detalles grandes (3:1 con blanco: solo texto grande) */
-  --ip-color-acento-oscuro: #c2502f;     /* fondo del botón principal: 4.7:1 con texto blanco (AA) */
-  --ip-color-acento-hover: #a8432a;      /* hover del botón principal */
-  --ip-color-acento-suave: #fdeee9;
+  --ip-color-primario: #102a43;          /* navbar, títulos, footer */
+  --ip-color-primario-oscuro: #0a1b2e;
+  --ip-color-primario-medio: #1b4a73;
+  --ip-color-primario-claro: #1f5f99;    /* enlaces: 6:1 sobre el fondo */
+  --ip-color-primario-suave: #e6eef7;    /* fondos de paneles informativos */
+  --ip-color-acento: #f26b3a;            /* detalles grandes e iconos (no texto pequeño) */
+  --ip-color-acento-oscuro: #c2410c;     /* fondo del botón principal: 5,2:1 con texto blanco */
+  --ip-color-acento-hover: #9a3412;
+  --ip-color-acento-suave: #fff0e8;
 
   /* ---------- Estados ---------- */
-  --ip-color-exito: #2a9d8f;
-  --ip-color-advertencia: #e9a23b;
-  --ip-color-error: #c0392b;
+  --ip-color-exito: #0f7a5c;
+  --ip-color-exito-suave: #e3f5ee;
+  --ip-color-advertencia: #b45309;
+  --ip-color-advertencia-suave: #fff4e0;
+  --ip-color-error: #b42318;
 
   /* ---------- Neutros ---------- */
-  --ip-color-fondo: #f6f7f9;
+  --ip-color-fondo: #f3f6fa;
   --ip-color-superficie: #ffffff;
-  --ip-color-texto: #1b1f24;
-  --ip-color-texto-suave: #5c6670;
-  --ip-color-borde: #e1e5ea;
+  --ip-color-superficie-2: #f8fafc;
+  --ip-color-texto: #0f1b2d;
+  --ip-color-texto-suave: #52607a;
+  --ip-color-borde: #e1e7ef;
+  --ip-color-precio: #c2410c;            /* precios: 5,2:1 sobre blanco */
 
+  /* ---------- Superficies de la marca ---------- */
+  --ip-hero-desde: #102a43;
+  --ip-hero-hasta: #1b4a73;
+  --ip-nav-fondo: rgba(16, 42, 67, 0.96);
+  --ip-footer-fondo: #0a1b2e;
+
+  /* ---------- Sombras ---------- */
+  --ip-sombra: 0 1px 2px rgba(16, 42, 67, 0.06), 0 4px 14px rgba(16, 42, 67, 0.06);
+  --ip-sombra-alta: 0 10px 30px rgba(16, 42, 67, 0.16);
+  --ip-foco: 0 0 0 0.25rem rgba(31, 95, 153, 0.35);
+}
+
+[data-bs-theme='dark'] {
+  --ip-color-primario: #e6edf7;
+  --ip-color-primario-oscuro: #0a1424;
+  --ip-color-primario-medio: #7fb2ff;
+  --ip-color-primario-claro: #86b8ff;
+  --ip-color-primario-suave: #172a45;
+  --ip-color-acento: #ff8a5c;
+  --ip-color-acento-oscuro: #c2410c;
+  --ip-color-acento-hover: #e0541a;
+  --ip-color-acento-suave: #3a2118;
+
+  --ip-color-exito: #4fd1a5;
+  --ip-color-exito-suave: #0f2f27;
+  --ip-color-advertencia: #fbbf6a;
+  --ip-color-advertencia-suave: #33270f;
+  --ip-color-error: #ff8a80;
+
+  --ip-color-fondo: #0b1320;
+  --ip-color-superficie: #111c2e;
+  --ip-color-superficie-2: #0e1827;
+  --ip-color-texto: #e6edf7;
+  --ip-color-texto-suave: #9fb0cc;
+  --ip-color-borde: #22314a;
+  --ip-color-precio: #ff9a70;
+
+  --ip-hero-desde: #0a1424;
+  --ip-hero-hasta: #16365a;
+  --ip-nav-fondo: rgba(10, 20, 36, 0.96);
+  --ip-footer-fondo: #070e1a;
+
+  --ip-sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --ip-sombra-alta: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --ip-foco: 0 0 0 0.25rem rgba(134, 184, 255, 0.4);
+}
+
+:root {
   /* ---------- Tipografía ---------- */
-  --ip-fuente: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ip-fuente: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ip-fuente-titulos: 'Manrope', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --ip-texto-xs: 0.75rem;
   --ip-texto-sm: 0.875rem;
   --ip-texto-md: 1rem;
@@ -44,19 +115,29 @@
   --ip-espacio-6: 3rem;
   --ip-espacio: var(--ip-espacio-3); /* compatibilidad con estilos.css */
 
-  /* ---------- Formas y sombras ---------- */
-  --ip-radio: 12px;
-  --ip-radio-sm: 8px;
-  --ip-sombra: 0 2px 10px rgba(20, 30, 50, 0.08);
-  --ip-sombra-alta: 0 8px 22px rgba(20, 30, 50, 0.14);
-  --ip-foco: 0 0 0 0.25rem rgba(69, 123, 157, 0.35); /* anillo de foco visible al navegar con teclado */
-  --ip-transicion: 0.15s ease;
+  /* ---------- Formas ---------- */
+  --ip-radio: 16px;
+  --ip-radio-sm: 10px;
+  --ip-radio-pill: 999px;
+  --ip-transicion: 0.18s ease;
 
   /* ---------- Bootstrap toma estos valores ---------- */
   --bs-body-font-family: var(--ip-fuente);
   --bs-body-bg: var(--ip-color-fondo);
   --bs-body-color: var(--ip-color-texto);
-  --bs-border-radius: var(--ip-radio);
-  --bs-link-color-rgb: 69, 123, 157;
-  --bs-link-hover-color-rgb: 29, 53, 87;
+  --bs-secondary-color: var(--ip-color-texto-suave);
+  --bs-border-color: var(--ip-color-borde);
+  --bs-border-radius: var(--ip-radio-sm);
+  --bs-border-radius-lg: var(--ip-radio);
+  --bs-link-color-rgb: 31, 95, 153;
+  --bs-link-hover-color-rgb: 16, 42, 67;
+}
+
+[data-bs-theme='dark'] {
+  --bs-body-bg: var(--ip-color-fondo);
+  --bs-body-color: var(--ip-color-texto);
+  --bs-secondary-color: var(--ip-color-texto-suave);
+  --bs-border-color: var(--ip-color-borde);
+  --bs-link-color-rgb: 134, 184, 255;
+  --bs-link-hover-color-rgb: 190, 215, 255;
 }
