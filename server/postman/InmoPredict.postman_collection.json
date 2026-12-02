@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "InmoPredict",
-    "description": "Los 12 endpoints de la API con casos de error. Antes de ejecutar: servidor en http://localhost:3000 y datos de prueba recién cargados (npm run seed). Ejecutar en orden con el Runner.",
+    "description": "Los 13 endpoints de la API con casos de error. Antes de ejecutar: servidor en http://localhost:3000 y datos de prueba recién cargados (npm run seed). Ejecutar en orden con el Runner.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -292,6 +292,53 @@
           }
         },
         {
+          "name": "Comparables de una zona y superficie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y como máximo 3 de la misma zona', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const items = pm.response.json().data.items;",
+                  "  pm.expect(items.length).to.be.at.most(3);",
+                  "  items.forEach((i) => pm.expect(i.zona).to.eql('centro'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/inmuebles/comparables?zona=centro&superficie_m2=120"
+          }
+        },
+        {
+          "name": "Comparables sin zona (error)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDACION', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().error.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(pm.response.json().error.campos).to.have.property('zona');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/inmuebles/comparables?superficie_m2=120"
+          }
+        },
+        {
           "name": "Publicar inmueble",
           "event": [
             {
@@ -359,6 +406,11 @@
                 {
                   "key": "num_habitaciones",
                   "value": "4",
+                  "type": "text"
+                },
+                {
+                  "key": "num_banos",
+                  "value": "3",
                   "type": "text"
                 },
                 {
@@ -548,7 +600,7 @@
             "url": "{{base}}/predicciones",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"superficie_m2\": 120,\n  \"num_habitaciones\": 3,\n  \"zona\": \"centro\",\n  \"anio_construccion\": 2008,\n  \"precio_estimado_usd\": 313291,\n  \"version_modelo\": \"1.0.0\"\n}",
+              "raw": "{\n  \"superficie_m2\": 120,\n  \"num_habitaciones\": 3,\n  \"num_banos\": 2,\n  \"zona\": \"centro\",\n  \"tipo_inmueble\": \"departamento\",\n  \"region\": \"Lima\",\n  \"provincia\": \"Lima\",\n  \"distrito\": \"Miraflores\",\n  \"anio_construccion\": 2008,\n  \"precio_estimado_usd\": 236567,\n  \"version_modelo\": \"2.0.0\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

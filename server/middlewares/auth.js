@@ -3,6 +3,7 @@
 //                 Sin token, inválido o vencido → 401 NO_AUTENTICADO.
 // soloRol('admin'): si req.usuario.rol no coincide → 403 SIN_PERMISO.
 import jwt from 'jsonwebtoken';
+import { configuracionJwt } from '../config/entorno.js';
 import { fallo } from '../utils/respuesta.js';
 
 export function verificarToken(req, res, next) {
@@ -13,7 +14,7 @@ export function verificarToken(req, res, next) {
   }
   try {
     // Se fija el algoritmo con el que firmamos para que no se acepte otro distinto
-    req.usuario = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    req.usuario = jwt.verify(token, configuracionJwt().secreto, { algorithms: ['HS256'] });
     return next();
   } catch (err) {
     const mensaje =

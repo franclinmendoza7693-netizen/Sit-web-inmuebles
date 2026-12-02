@@ -27,7 +27,7 @@ export function estaAutenticado() {
 export function cerrarSesion(redir = '/login.html') {
   localStorage.removeItem(STORAGE.TOKEN);
   localStorage.removeItem(STORAGE.USUARIO);
-  localStorage.removeItem(STORAGE.PREDICCION_PENDIENTE);
+  sessionStorage.removeItem(STORAGE.PREDICCION_PENDIENTE);
   window.location.href = redir;
 }
 
@@ -40,8 +40,8 @@ export function protegerPagina(opciones = {}) {
 
   const usuario = obtenerUsuario();
   if (opciones.rol && usuario.rol !== opciones.rol) {
-    alert('No cuentas con permisos para acceder a esta sección.');
-    window.location.href = '/index.html';
+    // El catálogo muestra un aviso al ver este parámetro
+    window.location.href = '/index.html?aviso=permisos';
     return null;
   }
 

@@ -1,137 +1,137 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Publicar inmueble · InmoPredict</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231d3557' d='M8 1 1 7h2v8h4v-5h2v5h4V7h2z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css">
+  <meta name="description" content="Publica tu inmueble en el catálogo con el precio de referencia que estima la inteligencia artificial.">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/icono.svg">
+  <script src="/js/tema.js"></script>
+  <link rel="stylesheet" href="/assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="/assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
   <link rel="stylesheet" href="/assets/css/variables.css">
   <link rel="stylesheet" href="/assets/css/estilos.css">
 </head>
 <body>
+  <a class="visually-hidden-focusable ip-saltar" href="#contenido">Saltar al contenido</a>
   <header id="navbar"></header>
 
-  <main class="container py-4" style="max-width: 900px">
-    <h1 class="h3 ip-titulo-pagina mb-3">Publicar inmueble</h1>
-    
-    <form id="form-publicar" class="ip-panel row g-3" novalidate enctype="multipart/form-data">
-      <div class="col-12">
-        <label class="form-label" for="pub-titulo">Título del aviso</label>
-        <input class="form-control" id="pub-titulo" name="titulo" maxlength="120" required placeholder="Ej. Departamento frente a parque">
+  <main id="contenido" class="container py-4 ip-contenido-angosto">
+    <header class="ip-encabezado-pagina">
+      <div>
+        <h1 class="ip-titulo-pagina">Publicar inmueble</h1>
+        <p class="ip-subtitulo-pagina">Tres pasos y tu aviso aparece primero en el catálogo.</p>
       </div>
-      
-      <div class="col-md-6">
-        <label class="form-label" for="pub-tipo">Tipo de inmueble</label>
-        <select class="form-select" id="pub-tipo" name="tipo_inmueble" required>
-          <option value="">Elige</option>
-          <option value="casa">Casa</option>
-          <option value="departamento">Departamento</option>
-        </select>
-      </div>
+    </header>
 
-      <div class="col-md-6">
-        <label class="form-label" for="pub-zona">Zona</label>
-        <select class="form-select" id="pub-zona" name="zona" required>
-          <option value="">Elige</option>
-          <option value="centro">Centro</option>
-          <option value="suburbio">Suburbio</option>
-          <option value="rural">Rural</option>
-        </select>
-      </div>
+    <form id="form-publicar" novalidate enctype="multipart/form-data">
+      <section class="ip-panel mb-4" aria-labelledby="paso-1">
+        <h2 class="ip-paso" id="paso-1"><span class="ip-paso__num">1</span> Datos del aviso</h2>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="pub-titulo">Título del aviso</label>
+            <input class="form-control" id="pub-titulo" name="titulo" maxlength="120" required placeholder="Ej. Departamento frente a parque">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="pub-tipo">Tipo de inmueble</label>
+            <select class="form-select" id="pub-tipo" name="tipo_inmueble" required>
+              <option value="">Elige</option>
+              <option value="casa">Casa</option>
+              <option value="departamento">Departamento</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="pub-zona">Zona</label>
+            <select class="form-select" id="pub-zona" name="zona" required>
+              <option value="">Elige</option>
+              <option value="centro">Centro</option>
+              <option value="suburbio">Suburbio</option>
+              <option value="rural">Rural</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="pub-region">Región</label>
+            <input class="form-control" id="pub-region" name="region" list="lista-regiones" maxlength="60" required placeholder="Ej. La Libertad" autocomplete="off">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="pub-provincia">Provincia</label>
+            <input class="form-control" id="pub-provincia" name="provincia" list="lista-provincias" maxlength="60" required placeholder="Ej. Trujillo" autocomplete="off">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="pub-distrito">Distrito</label>
+            <input class="form-control" id="pub-distrito" name="distrito" list="lista-distritos" maxlength="60" required placeholder="Ej. Víctor Larco Herrera" autocomplete="off">
+            <datalist id="lista-regiones"></datalist>
+            <datalist id="lista-provincias"></datalist>
+            <datalist id="lista-distritos"></datalist>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="pub-direccion">Dirección <span class="text-secondary">(opcional)</span></label>
+            <input class="form-control" id="pub-direccion" name="direccion" maxlength="150" placeholder="Calle o avenida">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="pub-descripcion">Descripción</label>
+            <textarea class="form-control" id="pub-descripcion" name="descripcion" rows="4" maxlength="2000" placeholder="Detalles de la propiedad…"></textarea>
+          </div>
+        </div>
+      </section>
 
-      <div class="col-md-4">
-        <label class="form-label" for="pub-region">Región</label>
-        <input class="form-control" id="pub-region" name="region" maxlength="60" required placeholder="Ej. La Libertad">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="pub-provincia">Provincia</label>
-        <input class="form-control" id="pub-provincia" name="provincia" maxlength="60" required placeholder="Ej. Trujillo">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="pub-distrito">Distrito</label>
-        <input class="form-control" id="pub-distrito" name="distrito" maxlength="60" required placeholder="Ej. Víctor Larco Herrera">
-      </div>
+      <section class="ip-panel mb-4" aria-labelledby="paso-2">
+        <h2 class="ip-paso" id="paso-2"><span class="ip-paso__num">2</span> Características y precio</h2>
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="pub-superficie">Superficie (m²)</label>
+            <input class="form-control" id="pub-superficie" name="superficie_m2" type="number" min="20" max="1000" required placeholder="120">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="pub-habitaciones">Habitaciones</label>
+            <input class="form-control" id="pub-habitaciones" name="num_habitaciones" type="number" min="1" max="10" required placeholder="3">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="pub-banos">Baños</label>
+            <input class="form-control" id="pub-banos" name="num_banos" type="number" min="1" max="10" required placeholder="2">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="pub-anio">Año de construcción</label>
+            <input class="form-control" id="pub-anio" name="anio_construccion" type="number" min="1950" max="2026" required placeholder="2010">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="pub-precio">Precio de venta (USD)</label>
+            <div class="input-group has-validation">
+              <span class="input-group-text">$</span>
+              <input class="form-control" id="pub-precio" name="precio_venta_usd" type="number" min="5000" step="500" required placeholder="Ej. 320000" aria-describedby="precio-ayuda">
+            </div>
+            <div id="precio-ayuda" class="form-text">&nbsp;</div>
+          </div>
+          <div class="col-md-6 d-flex align-items-center">
+            <div id="comparativa-precio" class="w-100"></div>
+          </div>
+        </div>
+      </section>
 
-      <div class="col-12">
-        <label class="form-label" for="pub-direccion">Dirección (opcional)</label>
-        <input class="form-control" id="pub-direccion" name="direccion" maxlength="150" placeholder="Calle o avenida">
-      </div>
-
-      <div class="col-md-4">
-        <label class="form-label" for="pub-superficie">Superficie (m²)</label>
-        <input class="form-control" id="pub-superficie" name="superficie_m2" type="number" min="20" max="1000" required placeholder="120">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="pub-habitaciones">Habitaciones</label>
-        <input class="form-control" id="pub-habitaciones" name="num_habitaciones" type="number" min="1" max="10" required placeholder="3">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label" for="pub-anio">Año de construcción</label>
-        <input class="form-control" id="pub-anio" name="anio_construccion" type="number" min="1950" max="2026" required placeholder="2010">
-      </div>
-
-      <div class="col-md-6">
-        <label class="form-label" for="pub-precio">Precio de venta (USD)</label>
-        <input class="form-control" id="pub-precio" name="precio_venta_usd" type="number" min="5000" step="500" required placeholder="USD">
-      </div>
-      <div class="col-md-6 d-flex align-items-center">
-        <div id="comparativa-precio" class="small text-secondary pt-md-3"></div>
-      </div>
-
-      <div class="col-12">
-        <label class="form-label" for="pub-descripcion">Descripción</label>
-        <textarea class="form-control" id="pub-descripcion" name="descripcion" rows="4" placeholder="Detalles de la propiedad…"></textarea>
-      </div>
-
-      <div class="col-12">
-        <label class="form-label" for="input-fotos">Fotos (hasta 5, JPG/PNG/WebP de 2 MB máx.)</label>
-        <input class="form-control" id="input-fotos" name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
-        <div id="preview-fotos" class="d-flex flex-wrap gap-2 mt-2"></div>
-      </div>
+      <section class="ip-panel mb-4" aria-labelledby="paso-3">
+        <h2 class="ip-paso" id="paso-3"><span class="ip-paso__num">3</span> Fotos</h2>
+        <input class="ip-dropzone-entrada" id="input-fotos" name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+        <label for="input-fotos" class="ip-dropzone" id="dropzone">
+          <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+          <strong>Arrastra tus fotos aquí o haz clic para elegirlas</strong>
+          <span>Hasta 5 fotos · JPG, PNG o WebP · 2 MB cada una. La primera es la principal.</span>
+        </label>
+        <div id="preview-fotos" class="ip-miniaturas" hidden></div>
+      </section>
 
       <input type="hidden" name="precio_estimado_usd">
       <input type="hidden" name="version_modelo">
 
-      <div class="col-12 mt-4">
-        <button class="btn btn-ip w-100 py-2" id="btn-publicar" type="submit">
-          <i class="bi bi-upload me-1" aria-hidden="true"></i> Publicar
-        </button>
-      </div>
+      <button class="btn btn-ip btn-lg w-100" id="btn-publicar" type="submit">
+        <i class="bi bi-upload me-1" aria-hidden="true"></i> Publicar
+      </button>
     </form>
   </main>
 
-  <footer class="ip-footer">
-    <div class="container">
-      <div class="row g-4">
-        <div class="col-md-6">
-          <h2><i class="bi bi-house-heart" aria-hidden="true"></i> InmoPredict</h2>
-          <p class="mb-0">Estima el precio de venta de tu inmueble con inteligencia artificial y publícalo en nuestro catálogo.</p>
-        </div>
-        <nav class="col-6 col-md-3" aria-label="Explorar">
-          <h2>Explorar</h2>
-          <ul>
-            <li><a href="/index.html">Catálogo</a></li>
-            <li><a href="/predecir.html">Estimar precio</a></li>
-            <li><a href="/publicar.html">Publicar inmueble</a></li>
-          </ul>
-        </nav>
-        <nav class="col-6 col-md-3" aria-label="Mi cuenta">
-          <h2>Mi cuenta</h2>
-          <ul>
-            <li><a href="/login.html">Ingresar</a></li>
-            <li><a href="/registro.html">Registrarme</a></li>
-            <li><a href="/panel.html">Mi panel</a></li>
-          </ul>
-        </nav>
-      </div>
-      <p class="ip-footer-legal mb-0">© 2026 InmoPredict · Proyecto académico, Caso 01. Precios referenciales.</p>
-    </div>
-  </footer>
+  <footer id="footer"></footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/assets/vendor/tensorflow/tf.min.js"></script>
   <script type="module" src="/js/pages/publicar.js"></script>
 </body>
 </html>

@@ -2,9 +2,9 @@
 // Entrenamiento y reentrenamiento del modelo (admin/entrenamiento.html)
 // ---------------------------------------------------------------------
 // tf (TensorFlow.js), tfvis (tfjs-vis) y Papa (Papa Parse) llegan como
-// globales por CDN desde el HTML: no se importan.
+// globales desde client/assets/vendor (las carga el HTML): no se importan.
 // =====================================================================
-import { renderNavbar } from '../components/navbar.js';
+import { iniciarLayout } from '../components/layout.js';
 import { protegerPagina } from '../auth.js';
 import { api } from '../api.js';
 import { NORMALIZACION_URL } from '../config.js';
@@ -12,17 +12,20 @@ import { ENTRADAS_MODELO, ETIQUETAS, ROL_ADMIN } from '/shared/contrato.js';
 import {
   COLUMNAS_NUMERICAS,
   OBJETIVO,
+  desescalarPrecio,
   limpiarFilas,
   prepararDatos,
   resumir,
   vectorizar,
-  desescalar,
 } from '../ml/preprocesamiento.js';
 import { CASOS_ENUNCIADO } from '../ml/casos-enunciado.js';
+import { calcularMetricas, METAS } from '../ml/evaluacion.js';
+import { CAPAS_OCULTAS, crearRed, entrenarRed } from '../ml/red.js';
 
-const RUTA_CSV = '/assets/data/inmuebles.csv';
+const RUTA_CSV = '/assets/data/inmuebles-reales.csv';
+const ARQUITECTURA = [ENTRADAS_MODELO.length, ...CAPAS_OCULTAS, 1].join(' → ');
 
-if (protegerPagina({ rol: ROL_ADMIN })) renderNavbar();
+if (protegerPagina({ rol: ROL_ADMIN })) iniciarLayout();
 
 const estado = {
   filas: null,
@@ -48,6 +51,7 @@ const formatoDolar = new Intl.NumberFormat('en-US', { style: 'currency', currenc
 const NOMBRES = {
   superficie_m2: 'Superficie (m²)',
   num_habitaciones: 'Habitaciones',
+  num_banos: 'Baños',
   anio_construccion: 'Año de construcción',
   precio_miles_usd: 'Precio (miles USD)',
 };
@@ -103,7 +107,6 @@ async function cargarDatos() {
     mostrarCasosEnunciado(datos.normalizacion);
     mostrarGraficos(validas);
 
-    globalThis.inmoDatos = datos;
     $('btn-entrenar').disabled = false;
   } catch (error) {
     txtEstado.textContent = `✖ ${error.message}`;
@@ -132,7 +135,12 @@ async function cargarFilasCatalogo() {
     return filas.map((f) => ({
       superficie_m2: Number(f.superficie_m2),
       num_habitaciones: Number(f.num_habitaciones),
+      num_banos: Number(f.num_banos),
       zona: f.zona,
+      tipo_inmueble: f.tipo_inmueble,
+      region: f.region,
+      provincia: f.provincia,
+      distrito: f.distrito,
       anio_construccion: Number(f.anio_construccion),
       precio_miles_usd: Number(f.precio_venta_usd) / 1000,
     }));
@@ -152,7 +160,7 @@ async function cargarModeloActual() {
 }
 
 // =====================================================================
-// PASO 2: Entrenar Red Neuronal (6 -> 16 -> 8 -> 1)
+// PASO 2: Entrenar Red Neuronal (entradas -> 16 -> 8 -> 1)
 // =====================================================================
 async function entrenarModelo() {
   if (!estado.datos) return;
@@ -163,16 +171,7 @@ async function entrenarModelo() {
   const xs = tf.tensor2d(estado.datos.xEntrenamiento);
   const ys = tf.tensor2d(estado.datos.yEntrenamiento);
 
-  const red = tf.sequential();
-  red.add(tf.layers.dense({ units: 16, activation: 'relu', inputShape: [6] }));
-  red.add(tf.layers.dense({ units: 8, activation: 'relu' }));
-  red.add(tf.layers.dense({ units: 1, activation: 'linear' }));
-
-  red.compile({
-    optimizer: tf.train.adam(0.01),
-    loss: 'meanSquaredError',
-    metrics: ['mae'],
-  });
+  const red = crearRed();
 
   const visor = tfvis.visor();
   if (!visor.isOpen()) visor.open();
@@ -183,35 +182,8 @@ async function entrenarModelo() {
     { callbacks: ['onEpochEnd'] }
   );
 
-  // Parada temprana manual para evitar incompatibilidad de getMonitorValue en TF.js 4.22
-  let mejorPerdida = Infinity;
-  const paciencia = 15;
-  let conteoSinMejora = 0;
-  let epocaDeParada = null;
-
-  const controlParada = {
-    onEpochEnd: async (epoch, logs) => {
-      if (logs.val_loss < mejorPerdida) {
-        mejorPerdida = logs.val_loss;
-        conteoSinMejora = 0;
-      } else {
-        conteoSinMejora++;
-        if (conteoSinMejora >= paciencia) {
-          epocaDeParada = epoch + 1;
-          red.stopTraining = true;
-        }
-      }
-    },
-  };
-
   try {
-    await red.fit(xs, ys, {
-      epochs: 150,
-      batchSize: 32,
-      validationSplit: 0.2,
-      shuffle: true,
-      callbacks: [fitCallbacks, controlParada],
-    });
+    const epocaDeParada = await entrenarRed(red, xs, ys, { callbacks: [fitCallbacks] });
 
     estado.modelo = red;
     const avisoParada = epocaDeParada
@@ -241,7 +213,7 @@ async function evaluarModelos() {
     const { normalizacion, xEntrenamiento, yEntrenamiento, xPrueba, yPrueba } = estado.datos;
 
     const lineaBase = tf.sequential();
-    lineaBase.add(tf.layers.dense({ units: 1, activation: 'linear', inputShape: [6] }));
+    lineaBase.add(tf.layers.dense({ units: 1, activation: 'linear', inputShape: [ENTRADAS_MODELO.length] }));
     lineaBase.compile({ optimizer: tf.train.adam(0.01), loss: 'meanSquaredError', metrics: ['mae'] });
 
     const xsTrain = tf.tensor2d(xEntrenamiento);
@@ -256,10 +228,10 @@ async function evaluarModelos() {
     const predsLB = estado.lineaBase.predict(xsTest).dataSync();
     xsTest.dispose();
 
-    const yTestRealMiles = yPrueba.map((y) => desescalar(y[0], OBJETIVO, normalizacion));
-    const predsRedUSD = Array.from(predsRed).map((p) => Math.round(desescalar(p, OBJETIVO, normalizacion) * 1000));
-    const predsLbUSD = Array.from(predsLB).map((p) => Math.round(desescalar(p, OBJETIVO, normalizacion) * 1000));
-    const realesUSD = yTestRealMiles.map((y) => Math.round(y * 1000));
+    const aUSD = (salida) => Array.from(salida).map((p) => Math.round(desescalarPrecio(p, normalizacion) * 1000));
+    const predsRedUSD = aUSD(predsRed);
+    const predsLbUSD = aUSD(predsLB);
+    const realesUSD = estado.datos.prueba.map((f) => Math.round(f[OBJETIVO] * 1000));
 
     estado.metricasRed = calcularMetricas(realesUSD, predsRedUSD);
     estado.metricasLineaBase = calcularMetricas(realesUSD, predsLbUSD);
@@ -267,8 +239,7 @@ async function evaluarModelos() {
     const prediccionesEnunciado = CASOS_ENUNCIADO.map((c) => {
       const vec = vectorizar(c, normalizacion);
       const salidaNorm = tf.tidy(() => estado.modelo.predict(tf.tensor2d([vec])).dataSync()[0]);
-      const predMiles = desescalar(salidaNorm, OBJETIVO, normalizacion);
-      const predUSD = Math.round(predMiles * 1000);
+      const predUSD = Math.round(desescalarPrecio(salidaNorm, normalizacion) * 1000);
       const esperadoUSD = c.precio_miles_usd * 1000;
       const difPct = ((predUSD - esperadoUSD) / esperadoUSD) * 100;
       return {
@@ -289,37 +260,11 @@ async function evaluarModelos() {
   }
 }
 
-function calcularMetricas(reales, predichos) {
-  const n = reales.length;
-  let sumaErrorAbs = 0;
-  let sumaErrorCuad = 0;
-  let sumaReales = 0;
-
-  for (let i = 0; i < n; i++) {
-    const error = predichos[i] - reales[i];
-    sumaErrorAbs += Math.abs(error);
-    sumaErrorCuad += error * error;
-    sumaReales += reales[i];
-  }
-
-  const promedioReal = sumaReales / n;
-  let ssTot = 0;
-  for (let i = 0; i < n; i++) ssTot += Math.pow(reales[i] - promedioReal, 2);
-
-  const mae = Math.round(sumaErrorAbs / n);
-  const mse = Math.round(sumaErrorCuad / n);
-  const rmse = Math.round(Math.sqrt(mse));
-  const r2 = Number((1 - sumaErrorCuad / ssTot).toFixed(4));
-  const errorPct = Number(((mae / promedioReal) * 100).toFixed(2));
-
-  return { mae, mse, rmse, r2, errorPct, promedioReal };
-}
-
 function calcularSiguienteVersion() {
-  const actual = estado.modeloActual?.version_modelo || '1.0.0';
+  const actual = estado.modeloActual?.version_modelo || '2.0.0';
   if (estado.filasCatalogo === 0) return actual;
   const partes = actual.split('.').map(Number);
-  if (partes.length !== 3 || partes.some(Number.isNaN)) return '1.1.0';
+  if (partes.length !== 3 || partes.some(Number.isNaN)) return '2.1.0';
   return `${partes[0]}.${partes[1] + 1}.0`;
 }
 
@@ -342,11 +287,20 @@ async function exportarArchivos() {
       entradas: ENTRADAS_MODELO,
       min: normalizacion.min,
       max: normalizacion.max,
+      ubicaciones: normalizacion.ubicaciones,
       metricas_test: {
         mse: estado.metricasRed.mse,
         mae_usd: estado.metricasRed.mae,
         rmse_usd: estado.metricasRed.rmse,
         r2: estado.metricasRed.r2,
+        error_pct: estado.metricasRed.errorPct,
+        mape_pct: estado.metricasRed.mapePct,
+        acierto_pct: estado.metricasRed.aciertoPct,
+        filas_prueba: estado.metricasRed.n,
+      },
+      datos: {
+        filas_entrenamiento: estado.datos.entrenamiento.length,
+        filas_prueba_total: estado.datos.pruebaCompleta.length,
       },
     };
 
@@ -369,20 +323,59 @@ async function exportarArchivos() {
 // =====================================================================
 // Vistas auxiliares
 // =====================================================================
+function contenedorDeEvaluacion() {
+  let contenedor = $('resultados-evaluacion');
+  if (!contenedor) {
+    contenedor = document.createElement('div');
+    contenedor.id = 'resultados-evaluacion';
+    zonaMetricas.append(contenedor);
+  }
+  contenedor.replaceChildren();
+  return contenedor;
+}
+
+function tarjetaDeMetrica(titulo, valor, detalle, cumple) {
+  const col = document.createElement('div');
+  col.className = 'col-6 col-lg-3';
+  const caja = document.createElement('div');
+  caja.className = `ip-stat${cumple === false ? ' ip-stat--alerta' : ''}`;
+  const etiquetaTitulo = document.createElement('span');
+  etiquetaTitulo.textContent = titulo;
+  const cifra = document.createElement('strong');
+  cifra.textContent = valor;
+  const nota = document.createElement('small');
+  nota.textContent = detalle;
+  caja.append(etiquetaTitulo, cifra, nota);
+  col.append(caja);
+  return col;
+}
+
 function mostrarResultadosEvaluacion(casos) {
-  agregarTitulo(zonaMetricas, 'Comparativa de Modelos en Test (20% no visto)');
+  const destino = contenedorDeEvaluacion();
+
+  const tarjetas = document.createElement('div');
+  tarjetas.className = 'row g-3 mb-3';
+  tarjetas.append(
+    tarjetaDeMetrica('R² de la red', String(estado.metricasRed.r2), `Meta: mayor que ${METAS.r2_min}`, estado.metricasRed.r2 >= METAS.r2_min),
+    tarjetaDeMetrica('Error medio (MAE)', formatoDolar.format(estado.metricasRed.mae), `${estado.metricasRed.errorPct} % del precio medio`, estado.metricasRed.errorPct < METAS.error_pct_max),
+    tarjetaDeMetrica('R² regresión lineal', String(estado.metricasLineaBase.r2), 'Línea base de comparación'),
+    tarjetaDeMetrica('Casos del enunciado', `${casos.filter((c) => c.cumple).length} / ${casos.length}`, 'Dentro de ±10 % (precios de ejemplo)'),
+  );
+  destino.append(tarjetas);
+
+  agregarTitulo(destino, 'Comparativa de Modelos en Test (20 % no visto, solo avisos con habitaciones y baños reales)');
 
   const red = estado.metricasRed;
   const lb = estado.metricasLineaBase;
 
   const tablaComp = crearTabla(
-    ['Modelo', 'R² (Meta > 0.90)', 'MAE (Error medio en USD)', 'Error % sobre precio medio', 'RMSE'],
+    ['Modelo', `R² (Meta > ${METAS.r2_min})`, 'MAE (Error medio en USD)', 'Error % sobre precio medio', 'RMSE'],
     [
       [
-        'Red Neuronal (6 → 16 → 8 → 1)',
-        `${red.r2} ${red.r2 >= 0.9 ? '✔ Cumple' : '✖'}`,
+        `Red Neuronal (${ARQUITECTURA})`,
+        `${red.r2} ${red.r2 >= METAS.r2_min ? '✔ Cumple' : '✖'}`,
         formatoDolar.format(red.mae),
-        `${red.errorPct} % ${red.errorPct < 6 ? '✔ (< 6%)' : ''}`,
+        `${red.errorPct} % ${red.errorPct < METAS.error_pct_max ? `✔ (< ${METAS.error_pct_max} %)` : ''}`,
         formatoDolar.format(red.rmse),
       ],
       [
@@ -394,11 +387,11 @@ function mostrarResultadosEvaluacion(casos) {
       ],
     ]
   );
-  zonaMetricas.append(tablaComp);
+  destino.append(tablaComp);
 
-  mostrarComparativaVersionActual(red);
+  mostrarComparativaVersionActual(red, destino);
 
-  agregarTitulo(zonaMetricas, 'Casos de Aceptación del Enunciado (Tolerancia ±10 %)');
+  agregarTitulo(destino, 'Casos de Aceptación del Enunciado (Tolerancia ±10 %)');
   const tablaCasos = crearTabla(
     ['Superficie', 'Hab.', 'Zona', 'Año', 'Esperado (USD)', 'Predicción Red (USD)', 'Diferencia %', 'Aceptación'],
     casos.map((c) => [
@@ -412,10 +405,10 @@ function mostrarResultadosEvaluacion(casos) {
       c.cumple ? '✔ Cumple (≤ 10%)' : '✖ Fuera de rango',
     ])
   );
-  zonaMetricas.append(tablaCasos);
+  destino.append(tablaCasos);
 }
 
-function mostrarComparativaVersionActual(redNueva) {
+function mostrarComparativaVersionActual(redNueva, destino) {
   const actual = estado.modeloActual?.metricas_test;
   if (!actual) return;
 
@@ -430,14 +423,14 @@ function mostrarComparativaVersionActual(redNueva) {
     ? `✔ Mejora frente a la versión publicada (v${versionActual}: R² ${actual.r2}, MAE ${formatoDolar.format(actual.mae_usd)}). Apto para publicar.`
     : `⚠ No supera todas las métricas de la versión publicada (v${versionActual}: R² ${actual.r2}, MAE ${formatoDolar.format(actual.mae_usd)}). Revisa si conviene publicarlo.`;
 
-  zonaMetricas.append(caja);
+  destino.append(caja);
 }
 
 function mostrarResumen(resumen) {
   agregarTitulo(zonaMetricas, 'Resumen del dataset');
   zonaMetricas.append(
     crearTabla(
-      ['Columna', 'Mínimo', 'Máximo', 'Promedio'],
+      ['Columna', 'Mínimo', 'Máximo', 'Promedio', 'Filas con dato'],
       [...COLUMNAS_NUMERICAS, OBJETIVO].map((c) => {
         const formato = c === 'anio_construccion' ? sinMiles : numero;
         return [
@@ -445,6 +438,7 @@ function mostrarResumen(resumen) {
           formato.format(resumen.columnas[c].min),
           formato.format(resumen.columnas[c].max),
           formato.format(resumen.columnas[c].promedio),
+          numero.format(resumen.columnas[c].conDato),
         ];
       })
     )
@@ -519,7 +513,7 @@ function crearTabla(encabezados, filas) {
   const envoltura = document.createElement('div');
   envoltura.className = 'table-responsive mb-3';
   const tabla = document.createElement('table');
-  tabla.className = 'table table-sm table-striped align-middle mb-0';
+  tabla.className = 'table table-sm ip-tabla align-middle mb-0';
   const thead = tabla.createTHead().insertRow();
   for (const e of encabezados) {
     const th = document.createElement('th');

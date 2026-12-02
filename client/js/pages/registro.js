@@ -1,14 +1,14 @@
 /**
  * InmoPredict — Página de Registro de Propietarios
  */
-import { renderNavbar } from '../components/navbar.js';
+import { iniciarLayout } from '../components/layout.js';
 import { REGEX } from '/shared/contrato.js';
 import { api, ApiError } from '../api.js';
 import { guardarSesion, estaAutenticado } from '../auth.js';
 import { activarVerPassword } from '../components/ver-password.js';
 import { limpiarErrores, pintarErrores } from '../utils/formulario.js';
 
-renderNavbar();
+iniciarLayout();
 
 document.addEventListener('DOMContentLoaded', () => {
   if (estaAutenticado()) {
@@ -42,6 +42,14 @@ document.addEventListener('DOMContentLoaded', () => {
     e.target.value = e.target.value.replace(/\D/g, '').slice(0, 9);
   });
 
+  // Medidor de fortaleza: cuántos de los 4 requisitos cumple la contraseña
+  const medidorFuerza = document.getElementById('fuerza-password');
+  const pintarFuerza = () => {
+    const cumplidos = document.querySelectorAll('.ip-requisitos .ip-cumple').length;
+    medidorFuerza.dataset.nivel = String(cumplidos);
+    medidorFuerza.style.width = `${cumplidos * 25}%`;
+  };
+
   // Validación interactiva de requisitos en vivo
   inputPassword.addEventListener('input', () => {
     const val = inputPassword.value;
@@ -49,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reqMayus.classList.toggle('ip-cumple', /[A-Z]/.test(val));
     reqMinus.classList.toggle('ip-cumple', /[a-z]/.test(val));
     reqNum.classList.toggle('ip-cumple', /\d/.test(val));
+    pintarFuerza();
   });
 
   form.addEventListener('submit', async (e) => {

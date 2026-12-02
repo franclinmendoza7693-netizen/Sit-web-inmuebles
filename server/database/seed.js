@@ -7,19 +7,10 @@ import bcrypt from 'bcryptjs';
 import { pool } from '../config/db.js';
 import { DESCRIPCIONES, INMUEBLES, PREDICCIONES_ANA, USUARIOS } from './datos-prueba.js';
 
-const VERSION_MODELO = '1.0.0';
+const VERSION_MODELO = '2.0.0';
 const MILISEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
 
 const haceDias = (dias) => new Date(Date.now() - dias * MILISEGUNDOS_POR_DIA);
-
-// Fórmula sin ruido de la sección 6.1 del plan, expresada en USD completos
-const FACTOR_ZONA = { centro: 1.0, suburbio: 1.05, rural: 0.83 };
-const estimarPrecio = ({ superficie_m2, num_habitaciones, zona, anio_construccion }) =>
-  Math.round(
-    2200 * superficie_m2 * FACTOR_ZONA[zona] +
-      8000 * num_habitaciones +
-      2000 * (anio_construccion - 2000),
-  );
 
 // El orden importa por las llaves foráneas. Va antes de la transacción:
 // ALTER TABLE confirma la transacción por sí solo.
@@ -46,14 +37,14 @@ async function crearUsuarios(conexion) {
 }
 
 async function insertarInmueble(conexion, id_usuario, inmueble, fecha_publicacion) {
-  const precio_estimado_usd = estimarPrecio(inmueble);
+  const { precio_estimado_usd } = inmueble;
   const precio_venta_usd = Math.round((precio_estimado_usd * (1 + inmueble.variacion)) / 500) * 500;
   const [resultado] = await conexion.execute(
     `INSERT INTO inmuebles
        (id_usuario, titulo, descripcion, tipo_inmueble, zona, region, provincia, distrito,
-        superficie_m2, num_habitaciones, anio_construccion, precio_estimado_usd,
+        superficie_m2, num_habitaciones, num_banos, anio_construccion, precio_estimado_usd,
         precio_venta_usd, version_modelo, estado, fecha_publicacion)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id_usuario,
       inmueble.titulo,
@@ -65,6 +56,7 @@ async function insertarInmueble(conexion, id_usuario, inmueble, fecha_publicacio
       inmueble.distrito,
       inmueble.superficie_m2,
       inmueble.num_habitaciones,
+      inmueble.num_banos,
       inmueble.anio_construccion,
       precio_estimado_usd,
       precio_venta_usd,
@@ -98,17 +90,23 @@ async function crearInmuebles(conexion, idsPropietarios) {
 async function crearPredicciones(conexion, id_usuario) {
   for (const consulta of PREDICCIONES_ANA) {
     await conexion.execute(
-      `INSERT INTO predicciones (id_usuario, superficie_m2, num_habitaciones, zona,
+      `INSERT INTO predicciones (id_usuario, tipo_inmueble, region, provincia, distrito,
+                                 superficie_m2, num_habitaciones, num_banos, zona,
                                  anio_construccion, precio_estimado_usd, version_modelo,
                                  fecha_prediccion)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id_usuario,
+        consulta.tipo_inmueble,
+        consulta.region,
+        consulta.provincia,
+        consulta.distrito,
         consulta.superficie_m2,
         consulta.num_habitaciones,
+        consulta.num_banos,
         consulta.zona,
         consulta.anio_construccion,
-        estimarPrecio(consulta),
+        consulta.precio_estimado_usd,
         VERSION_MODELO,
         haceDias(consulta.hace_dias),
       ],
@@ -127,6 +125,14 @@ function explicarError(err) {
 }
 
 async function main() {
+  // Borra todas las tablas: nunca debe correr sobre una base con datos reales
+  if (process.env.NODE_ENV === 'production') {
+    console.error('✖ npm run seed borra todos los datos y no se ejecuta con NODE_ENV=production.');
+    process.exitCode = 1;
+    await pool.end();
+    return;
+  }
+
   let conexion;
   try {
     conexion = await pool.getConnection();
