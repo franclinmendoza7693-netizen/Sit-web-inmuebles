@@ -1,14 +1,73 @@
 # InmoPredict
 
-Sistema web de predicción de precios de venta de inmuebles con redes neuronales.
+**Sistema web que estima el precio de venta de una casa o un departamento con una red neuronal que corre en el navegador, y lo publica en un catálogo público.**
 
-El propietario se registra con su DNI, obtiene una estimación del precio de su inmueble con un modelo de TensorFlow.js que se ejecuta en el navegador y lo publica en un catálogo público para clientes.
+Proyecto final del curso, Caso propuesto 01. Node.js + Express · MariaDB · TensorFlow.js · Bootstrap 5.
 
-![Catálogo de InmoPredict](docs/img/01-catalogo.jpg)
+- [Qué hace](#qué-hace) · [Pantallas](#pantallas)
+- [El modelo de IA](#el-modelo-de-ia)
+- [Tecnologías](#tecnologías) · [Arquitectura](#arquitectura) · [Seguridad](#seguridad)
+- [Instalación desde cero](#instalación-desde-cero) · [Usuarios de prueba](#usuarios-de-prueba)
+- [Comandos](#comandos) · [Pruebas](#pruebas)
+- [Estructura del proyecto](#estructura) · [Base de datos](#base-de-datos) · [API](#api) · [Postman](#colección-de-postman)
+- [Equipo](#equipo)
 
-- **Cliente:** recorre el catálogo, lo filtra por tipo, zona, distrito y precio, ve los precios en dólares o soles y contacta al propietario.
-- **Propietario:** estima el precio con una explicación de qué factores lo mueven, publica con fotos, cambia el estado de sus inmuebles y revisa sus consultas.
-- **Administrador:** entrena y reentrena el modelo con el dataset y con los inmuebles del catálogo.
+## Qué hace
+
+| Rol | Qué puede hacer |
+| --- | --- |
+| **Cliente** (sin cuenta) | Recorre el catálogo, lo filtra por tipo, zona, distrito y precio, ve los precios en dólares o soles y contacta al propietario por WhatsApp. |
+| **Propietario** (con DNI) | Estima el precio de su inmueble y ve qué factores lo mueven, lo publica con fotos, cambia su estado (publicado, pausado, vendido) y revisa sus consultas. |
+| **Administrador** | Entrena y reentrena el modelo con el dataset real y con los inmuebles del catálogo, y lo compara con la versión publicada. |
+
+### Pantallas
+
+| Pantalla | Qué ofrece |
+| --- | --- |
+| **Catálogo** (`/`) | Buscador por tipo, zona, distrito y rango de precio; precios en USD o S/ (se recuerda la elección); vista en cuadrícula o lista; orden por recientes o por precio; 12 inmuebles por página; etiquetas «Nuevo» y «Bajo la tasación». |
+| **Detalle** | Galería de fotos con ampliación, tasación de la IA frente al precio pedido (medidor de −20 % a +20 %), contacto por WhatsApp, enlace para copiar e inmuebles similares. |
+| **Registro e inicio de sesión** | Cuenta con DNI de 8 dígitos y contraseña segura, con los errores bajo cada campo. |
+| **Estimar precio** | Precio estimado en USD y S/ con su rango, «¿Por qué este precio?» (cuánto mueve cada característica), curva de precio según la superficie, avisos de baja confianza e inmuebles parecidos del catálogo. Guarda un historial de consultas. |
+| **Publicar** | Formulario con hasta 5 fotos (arrastrar o elegir), comparación del precio pedido con la estimación del modelo y alerta si se aleja más de 20 %. |
+| **Panel** | Resumen de los inmuebles del propietario, cambio de estado (publicado, pausado, vendido) y su historial de consultas. |
+| **El modelo** | Explica la red, sus métricas y la recalcula en vivo en el navegador. |
+| **Entrenar modelo** (admin) | Carga los datos, entrena, evalúa frente a una regresión lineal y a la versión publicada, y exporta los archivos. |
+
+La interfaz es responsive, tiene modo claro y oscuro y funciona sin internet.
+
+## El modelo de IA
+
+Una **red neuronal densa** (10 entradas → 16 → 8 → 1) que se descarga una vez y predice en el navegador con TensorFlow.js: los datos del inmueble no viajan al servidor.
+
+```mermaid
+flowchart LR
+    A["Datos del inmueble<br/>superficie · habitaciones · baños<br/>año · zona · tipo"] --> C
+    B["Región, provincia y distrito<br/>→ precio por m² típico del lugar"] --> C
+    C["Red neuronal<br/>10 → 16 → 8 → 1"] --> D["Precio estimado<br/>± error medio del modelo"]
+```
+
+**Datos.** Se entrena con **13 324 avisos de venta reales de Perú**: Properati (2019-2020) y Ubicasa (2026). Se pasan los soles a dólares y se quitan duplicados y precios extremos. Muchos avisos no traen habitaciones ni año; esos datos se completan con la mediana de inmuebles parecidos **solo para entrenar**, y el modelo se mide únicamente con avisos que sí traen habitaciones y baños.
+
+**El lugar como número.** La región, la provincia y el distrito son texto y la red solo entiende números. Se convierten en el precio por m² típico del lugar, calculado con los avisos reales: cada nivel se mezcla con el anterior, de modo que un distrito con pocos avisos se apoya en su provincia. Si el distrito no se conoce, se usa el de la provincia o la región y la pantalla avisa. Fue lo que más mejoró el modelo: el error bajó de 31 % a 20 %.
+
+**Resultados** (versión 2.0.0, promedio de 5 separaciones 80/20, medido con avisos con habitaciones y baños reales):
+
+| | Red neuronal | Referencia sin red* |
+| --- | --- | --- |
+| R² | **0,82** | 0,78 |
+| Error medio (% del precio) | **20 %** | 23 % |
+| Estimaciones a menos de 20 % del precio real | **60 %** | 52 % |
+
+\* Precio por m² típico de la misma región, zona y tipo, por la superficie. Cada predicción se compara con el precio real de avisos que el modelo no vio al entrenar.
+
+**Qué hay que saber.**
+
+- El 82 % de los avisos es de Lima y Callao: en provincias la estimación es menos precisa.
+- Solo el 16 % de los avisos trae el año de construcción, así que el modelo aprendió poco sobre su efecto.
+- Son precios pedidos por el vendedor, no precios de cierre.
+- El rango ± que muestra la pantalla es el error medio del modelo, no un intervalo de confianza estadístico.
+
+**Reentrenar.** Desde el terminal, `npm run entrenar` (da siempre los mismos pesos). Desde la aplicación, entrar como administrador y abrir **Entrenar modelo**: se cargan los datos, se entrena, se compara con una regresión lineal y con la versión publicada, y se descargan los archivos del modelo nuevo. Del catálogo solo entran los inmuebles cuyo precio pedido está entre 0,5 y 1,5 veces su tasación.
 
 ## Tecnologías
 
@@ -19,22 +78,35 @@ El propietario se registra con su DNI, obtiene una estimación del precio de su 
 | Backend (`server/`) | Node.js, Express 5 (MVC), JWT, bcryptjs, express-validator, multer, helmet |
 | Base de datos | MariaDB / MySQL (XAMPP) |
 
-## Cómo funciona
-
 - `client/` no instala nada ni se compila: las librerías de terceros están dentro del proyecto, en `client/assets/vendor`, así que **funciona sin internet** ([licencias](client/assets/vendor/LICENCIAS.md)).
-- `server/` es la aplicación de Node: expone la API en `/api` y entrega los archivos de `client/`. Todo corre en un solo puerto (http://localhost:3000).
+- `server/` expone la API en `/api` y entrega los archivos de `client/`. Todo corre en un solo puerto (http://localhost:3000).
 - `shared/contrato.js` define los nombres de los campos, los valores permitidos y los límites; lo importan el cliente y el servidor para que los datos se llamen igual en el formulario, en la API y en la base de datos.
 
-## Documentación
+## Arquitectura
 
-| Documento | Para qué |
-| --- | --- |
-| [Informe del modelo](docs/informe-modelo.md) | Dataset, arquitectura, entrenamiento, métricas y límites |
-| [Manual de usuario](docs/manual-de-usuario.md) | Cada pantalla, con capturas |
-| [Arquitectura](docs/arquitectura.md) | Cómo está construido y por qué |
-| [Guion de la demo](docs/guion-demo.md) | Los 7 minutos de la presentación, paso a paso |
-| [Preguntas probables](docs/preguntas-frecuentes.md) | Respuestas a lo que puede preguntar el profesor |
-| [Presentación](docs/presentacion/index.html) | Diapositivas: se abren con doble clic en el navegador |
+Una petición recorre el servidor siempre en el mismo orden, y cada capa hace una sola cosa:
+
+```text
+Navegador → routes/ (URL y validación) → controllers/ (qué hacer) → models/ (SQL parametrizado) → MariaDB
+              ↑                                                                                        
+        shared/contrato.js: los mismos nombres, valores y límites en cliente, servidor y base de datos
+```
+
+- **Un dato se llama igual en todas partes:** el `name` del formulario, el campo JSON y la columna de la base (`superficie_m2`, `num_habitaciones`, `anio_construccion`…). `shared/contrato.js` es la única fuente de esos nombres, de los valores cerrados (zonas, tipos, estados, roles) y de los límites.
+- **Respuestas uniformes:** toda la API responde con el mismo formato y los errores traen los campos con el mismo nombre que los inputs.
+- **Dinero:** siempre en USD completos; el modelo trabaja en miles de USD y el paso a dólares está en un solo lugar. Los soles se calculan en pantalla.
+- **Sin compilación ni dependencias de internet:** el frontend son módulos de JavaScript servidos tal cual, con las librerías copiadas dentro del proyecto.
+
+## Seguridad
+
+- **Contraseñas** cifradas con bcrypt; nunca se guardan en claro ni salen en una respuesta.
+- **Sesión** con token JWT firmado con una clave propia que el servidor exige al arrancar.
+- **Ingreso:** mensaje único para un DNI inexistente o una contraseña incorrecta, y bloqueo temporal tras 5 intentos fallidos.
+- **SQL** siempre parametrizado; los datos del usuario se muestran con `textContent`, nunca como HTML.
+- **Validación** de cada ruta en el servidor con los mismos límites del contrato, además de la del navegador.
+- **Cabeceras de seguridad** (helmet) y una política de contenido (CSP) que solo permite recursos propios.
+- **Fotos:** tipos JPG, PNG o WebP, máximo 2 MB y 5 por inmueble; el servidor no entrega archivos internos ni de git.
+- **Permisos:** solo el dueño cambia el estado de su inmueble; el entrenamiento es solo para el administrador.
 
 ## Requisitos
 
@@ -78,6 +150,8 @@ Los comandos son para Windows.
 
 Si el puerto 3000 está ocupado por otro programa, cambiar `PORT` en `.env` o abrir con otro puerto: `$env:PORT=3050; npm run demo`.
 
+**¿Ya tenías la base de una versión anterior?** La versión 2.0.0 agrega columnas (`num_banos`, y tipo y lugar en `predicciones`). Para conservar tus datos, aplicar [`server/database/migrations/002_modelo_v2.sql`](server/database/migrations/002_modelo_v2.sql); si no importa perderlos, repetir el paso 5 y luego `npm run seed`.
+
 ### Configuración (`server/.env`)
 
 | Variable | Para qué sirve | Valor en XAMPP |
@@ -99,6 +173,7 @@ Todo esto es para desarrollo y presentaciones en tu propio equipo: el usuario `r
 | `No se puede iniciar el servidor: Falta JWT_SECRET` | Hacer los pasos 3 y 4 |
 | `No hay conexión con la base de datos` | Encender MySQL en el panel de XAMPP |
 | `No existe la base inmo_predict` | Hacer el paso 5 |
+| `Unknown column 'num_banos'` | La base es de una versión anterior: aplicar la migración 002 o repetir el paso 5 |
 | `EADDRINUSE` al iniciar | El puerto 3000 está ocupado: cerrar el otro servidor o cambiar el puerto |
 
 ## Usuarios de prueba
@@ -111,6 +186,8 @@ Se crean con `npm run seed`.
 | Propietario | Ana | 11111111 | Prueba123 |
 | Propietario | Luis | 22222222 | Prueba123 |
 | Propietario | María | 33333333 | Prueba123 |
+
+Para probar la estimación: con Ana, **Estimar precio** → departamento, zona Centro, Lima · Lima · Miraflores, 120 m², 3 habitaciones, 2 baños, año 2008 → **US$ 236 567**.
 
 ## Comandos
 
@@ -135,14 +212,6 @@ Se ejecutan dentro de `server/`.
 - **La API:** cabeceras de seguridad, rutas protegidas, validaciones, filtros, comparables y el bloqueo del ingreso. Solo lee de la base de datos; se omite si MySQL no está encendido.
 - **El cliente:** las funciones de precios, monedas y fechas, y la predicción con su explicación.
 
-## Modelo
-
-Red neuronal densa de 10 entradas con capas de 16 y 8 neuronas y 1 salida: el precio. Las entradas son la superficie, las habitaciones, los baños, el año de construcción, la zona (3 columnas), el tipo de inmueble (2 columnas) y un número que resume el precio por m² típico del lugar (región, provincia y distrito). Se entrena con **avisos de venta reales de Perú**: 13 324 avisos de Properati (2019-2020) y de Ubicasa (2026), con los datos que faltan completados solo para entrenar.
-
-El modelo publicado (versión 2.0.0, en `client/assets/model/`) se mide con avisos que sí traen habitaciones y baños: en promedio de 5 separaciones 80/20 tiene un R² de 0,82 y un error medio del 20 % del precio, frente a 0,78 y 23 % de una referencia sin red. Los 5 precios de ejemplo del enunciado ya no se cumplen a ±10 %: eran precios inventados y el modelo aprende del mercado real. Todo está explicado en el [informe del modelo](docs/informe-modelo.md), y la página **El modelo** de la aplicación los recalcula en vivo.
-
-Para reentrenarlo hay dos caminos. Desde el terminal, `npm run entrenar` (siempre da el mismo resultado). Desde la aplicación, ingresar como administrador y abrir **Entrenar modelo**: se cargan los datos, se entrena, se compara con una regresión lineal y con la versión publicada, y se descargan los archivos del modelo nuevo. Del catálogo solo entran los inmuebles cuyo precio pedido está entre 0,5 y 1,5 veces su tasación.
-
 ## Estructura
 
 ```text
@@ -159,9 +228,9 @@ Sit-web-inmuebles/
 │   └── js/
 │       ├── api.js · auth.js · config.js · tema.js   conexión con la API, sesión, configuración y tema
 │       ├── components/        piezas reutilizables: navbar, pie, tarjeta, galería de imágenes, avisos
-│       ├── ml/                predicción, explicación y preprocesamiento con TensorFlow.js
+│       ├── ml/                preprocesamiento, red, evaluación, predicción y explicación con TensorFlow.js
 │       ├── pages/             un script por página
-│       └── utils/             formatos, preferencias y formularios
+│       └── utils/             formatos, preferencias, formularios y sugerencias de lugares
 ├── server/                    backend: API REST con Node.js y Express (MVC)
 │   ├── index.js               arranca el servidor
 │   ├── app.js                 configura Express: seguridad, archivos estáticos, rutas y errores
@@ -171,7 +240,7 @@ Sit-web-inmuebles/
 │   ├── models/                consultas SQL parametrizadas
 │   ├── middlewares/           seguridad, autenticación, validación, subida de fotos y errores
 │   ├── utils/                 formato único de respuesta y lector de CSV
-│   ├── database/              schema.sql, seed.js, datos-prueba.js y el diagrama ER
+│   ├── database/              schema.sql, migrations/, seed.js, datos-prueba.js y el diagrama ER
 │   ├── postman/               colección para probar la API
 │   ├── scripts/               preparar-datos-reales.js y entrenar-modelo.js
 │   ├── test/                  pruebas automáticas (npm test)
@@ -180,7 +249,6 @@ Sit-web-inmuebles/
 │   └── package.json           dependencias y comandos del servidor
 ├── shared/
 │   └── contrato.js            nombres, valores y límites que usan client y server
-├── docs/                      informe, manual, arquitectura, guion, preguntas y presentación
 ├── .editorconfig · .prettierrc · .gitattributes   mismo formato de código en las 3 PCs
 └── .gitignore · README.md
 ```
@@ -194,9 +262,9 @@ Sit-web-inmuebles/
 | `usuarios` | Propietarios y administrador, con la contraseña cifrada |
 | `inmuebles` | Los inmuebles publicados, con su precio de venta, el estimado y su estado |
 | `fotos_inmueble` | Las fotos de cada inmueble |
-| `predicciones` | Las consultas de precio de cada usuario |
+| `predicciones` | Las consultas de precio de cada usuario, con el tipo y el lugar consultados |
 
-El esquema completo está en [`server/database/schema.sql`](server/database/schema.sql).
+El esquema completo está en [`server/database/schema.sql`](server/database/schema.sql). Los cambios posteriores van como migraciones en [`server/database/migrations/`](server/database/migrations/).
 
 ## API
 
@@ -212,11 +280,11 @@ Todas las respuestas tienen la forma `{ ok, data, mensaje }` o `{ ok: false, err
 | GET | `/api/inmuebles/comparables` | Público | Hasta 3 inmuebles publicados de la misma `zona` y con `superficie_m2` parecida (±25 %). Acepta `excluir` con el id de un inmueble |
 | GET | `/api/inmuebles/mios` | Token | Inmuebles del usuario autenticado en todos los estados, los más recientes primero |
 | GET | `/api/inmuebles/:id_inmueble` | Público | Detalle de un inmueble publicado, con sus fotos y el contacto del propietario |
-| POST | `/api/inmuebles` | Token | Publica un inmueble. Se envía como `multipart/form-data`, con los datos del inmueble y hasta 5 fotos (JPG, PNG o WebP de máximo 2 MB) en el campo `fotos` |
+| POST | `/api/inmuebles` | Token | Publica un inmueble. Se envía como `multipart/form-data`, con los datos del inmueble (incluidos `num_banos`, `tipo_inmueble`, `region`, `provincia` y `distrito`) y hasta 5 fotos (JPG, PNG o WebP de máximo 2 MB) en el campo `fotos` |
 | PATCH | `/api/inmuebles/:id_inmueble/estado` | Dueño | Cambia el `estado` (`publicado`, `pausado` o `vendido`). Devuelve `id_inmueble` y `estado` |
-| POST | `/api/predicciones` | Token | Guarda una consulta de precio: `superficie_m2`, `num_habitaciones`, `zona`, `anio_construccion`, `precio_estimado_usd` y `version_modelo`. Devuelve `id_prediccion` |
+| POST | `/api/predicciones` | Token | Guarda una consulta de precio: `tipo_inmueble`, `region`, `provincia`, `distrito`, `superficie_m2`, `num_habitaciones`, `num_banos`, `zona`, `anio_construccion`, `precio_estimado_usd` y `version_modelo`. Devuelve `id_prediccion` |
 | GET | `/api/predicciones/mias` | Token | Consultas del usuario autenticado, las más recientes primero |
-| GET | `/api/dataset/entrenamiento` | Admin | Filas del catálogo (`superficie_m2`, `num_habitaciones`, `zona`, `anio_construccion`, `precio_venta_usd`) para reentrenar el modelo. Deja fuera los precios muy alejados de la tasación |
+| GET | `/api/dataset/entrenamiento` | Admin | Filas del catálogo (superficie, habitaciones, baños, zona, tipo, lugar, año y `precio_venta_usd`) para reentrenar el modelo. Deja fuera los precios muy alejados de la tasación |
 
 ## Colección de Postman
 
