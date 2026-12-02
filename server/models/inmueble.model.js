@@ -13,7 +13,7 @@ export const ORDEN_POR_DEFECTO = 'recientes';
 // Columnas de cada item de un listado; foto_principal es la foto de orden 1, o null.
 // Del dueño solo sale el nombre de pila para mostrar quién publica: nunca dni ni teléfono.
 const COLUMNAS_LISTADO = `i.id_inmueble, i.titulo, i.tipo_inmueble, i.zona, i.region, i.provincia,
-  i.distrito, i.superficie_m2, i.num_habitaciones, i.anio_construccion, i.precio_venta_usd,
+  i.distrito, i.superficie_m2, i.num_habitaciones, i.num_banos, i.anio_construccion, i.precio_venta_usd,
   i.precio_estimado_usd, i.estado,
   (SELECT f.ruta FROM fotos_inmueble f
     WHERE f.id_inmueble = i.id_inmueble AND f.orden = 1 LIMIT 1) AS foto_principal,
@@ -130,10 +130,11 @@ export async function actualizarEstado(id_inmueble, estado) {
 const RAZON_MINIMA_ENTRENAMIENTO = 0.5;
 const RAZON_MAXIMA_ENTRENAMIENTO = 1.5;
 
-// Los datos del catálogo con los que se reentrena el modelo: las 4 entradas y el precio pedido
+// Los datos del catálogo con los que se reentrena el modelo: las entradas y el precio pedido
 export async function listarParaEntrenamiento() {
   const [filas] = await pool.execute(
-    `SELECT superficie_m2, num_habitaciones, zona, anio_construccion, precio_venta_usd
+    `SELECT superficie_m2, num_habitaciones, num_banos, zona, tipo_inmueble, region, provincia,
+            distrito, anio_construccion, precio_venta_usd
        FROM inmuebles
       WHERE precio_estimado_usd IS NULL
          OR precio_venta_usd BETWEEN precio_estimado_usd * ? AND precio_estimado_usd * ?
@@ -152,9 +153,9 @@ export async function crear(datos, rutasFotos) {
     const [resultado] = await conexion.execute(
       `INSERT INTO inmuebles (id_usuario, titulo, descripcion, tipo_inmueble, zona, region,
                               provincia, distrito, direccion, superficie_m2, num_habitaciones,
-                              anio_construccion, precio_estimado_usd, precio_venta_usd,
-                              version_modelo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              num_banos, anio_construccion, precio_estimado_usd,
+                              precio_venta_usd, version_modelo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         datos.id_usuario,
         datos.titulo,
@@ -167,6 +168,7 @@ export async function crear(datos, rutasFotos) {
         datos.direccion ?? null,
         datos.superficie_m2,
         datos.num_habitaciones,
+        datos.num_banos,
         datos.anio_construccion,
         datos.precio_estimado_usd ?? null,
         datos.precio_venta_usd,
@@ -196,7 +198,8 @@ export async function crear(datos, rutasFotos) {
 export async function buscarPublicadoPorId(id_inmueble) {
   const [filas] = await pool.execute(
     `SELECT i.id_inmueble, i.titulo, i.descripcion, i.tipo_inmueble, i.zona, i.region, i.provincia,
-            i.distrito, i.direccion, i.superficie_m2, i.num_habitaciones, i.anio_construccion,
+            i.distrito, i.direccion, i.superficie_m2, i.num_habitaciones, i.num_banos,
+            i.anio_construccion,
             i.precio_venta_usd, i.precio_estimado_usd, i.version_modelo, i.estado,
             i.fecha_publicacion, u.nombres AS contacto_nombres, u.telefono AS contacto_telefono
        FROM inmuebles i

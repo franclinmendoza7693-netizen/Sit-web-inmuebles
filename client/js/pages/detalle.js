@@ -98,6 +98,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <ul class="ip-hechos">
               <li><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i><span>Superficie</span><strong id="superficie-inmueble"></strong></li>
               <li><i class="bi bi-door-open" aria-hidden="true"></i><span>Habitaciones</span><strong id="habitaciones-inmueble"></strong></li>
+              <li><i class="bi bi-droplet" aria-hidden="true"></i><span>Baños</span><strong id="banos-inmueble"></strong></li>
               <li><i class="bi bi-calendar3" aria-hidden="true"></i><span>Construcción</span><strong id="anio-inmueble"></strong></li>
             </ul>
 
@@ -169,6 +170,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     ponerTexto('precio-pen', precio.secundario);
     ponerTexto('superficie-inmueble', `${item.superficie_m2 || 0} m²`);
     ponerTexto('habitaciones-inmueble', item.num_habitaciones || 0);
+    ponerTexto('banos-inmueble', item.num_banos || 0);
     ponerTexto('anio-inmueble', item.anio_construccion || '-');
     ponerTexto('contacto-nombre', contacto.nombres || 'Propietario');
     ponerTexto('contacto-inicial', inicial(contacto.nombres || 'P'));

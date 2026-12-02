@@ -2,7 +2,7 @@
 import { NORMALIZACION_URL } from '../config.js';
 
 // Si normalizacion.json no se puede leer, las pantallas que solo necesitan el error siguen con este valor
-export const ERROR_PCT_POR_DEFECTO = 4.4;
+export const ERROR_PCT_POR_DEFECTO = 20;
 
 let cache = null;
 

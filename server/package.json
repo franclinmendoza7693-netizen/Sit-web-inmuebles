@@ -10,7 +10,8 @@
     "start": "node index.js",
     "seed": "node database/seed.js",
     "demo": "node database/seed.js && node index.js",
-    "dataset": "node scripts/generar-dataset.js",
+    "datos-reales": "node scripts/preparar-datos-reales.js",
+    "entrenar": "node --import ./test/registrar-hook.mjs scripts/entrenar-modelo.js",
     "test": "node --import ./test/registrar-hook.mjs --test \"test/*.test.js\""
   },
   "engines": {

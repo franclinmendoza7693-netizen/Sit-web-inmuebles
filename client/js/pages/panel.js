@@ -165,7 +165,7 @@ function iniciar() {
       const envoltura = crear('div', 'table-responsive');
       const tabla = crear('table', 'table ip-tabla align-middle mb-0');
       const cabeza = tabla.createTHead().insertRow();
-      for (const [texto, clase] of [['Fecha', ''], ['Superficie', ''], ['Habitaciones', ''], ['Zona', ''], ['Año', ''], ['Precio estimado', 'text-end']]) {
+      for (const [texto, clase] of [['Fecha', ''], ['Superficie', ''], ['Habitaciones y baños', ''], ['Zona', ''], ['Año', ''], ['Precio estimado', 'text-end']]) {
         const th = crear('th', clase, texto);
         th.scope = 'col';
         cabeza.append(th);
@@ -181,7 +181,7 @@ function iniciar() {
         tr.append(
           crear('td', 'small text-secondary', formatearFecha(c.fecha_prediccion)),
           crear('td', '', `${c.superficie_m2} m²`),
-          crear('td', '', `${c.num_habitaciones} hab.`),
+          crear('td', '', `${c.num_habitaciones} hab. · ${c.num_banos} baños`),
           tdZona,
           crear('td', '', c.anio_construccion || '-'),
           crear('td', 'text-end fw-bold ip-valor-precio', formatearUSD(c.precio_estimado_usd)),

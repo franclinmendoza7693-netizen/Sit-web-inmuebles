@@ -62,6 +62,7 @@ export function crearCardInmueble(inmueble, { modo = 'cuadricula', moneda = leer
   datos.append(
     crearDato('bi-arrows-angle-expand', `${inmueble.superficie_m2 || 0} m²`),
     crearDato('bi-door-open', `${inmueble.num_habitaciones || 0} hab.`),
+    crearDato('bi-droplet', `${inmueble.num_banos || 0} baños`),
     crearDato('bi-calendar3', `${inmueble.anio_construccion || '-'}`),
   );
 

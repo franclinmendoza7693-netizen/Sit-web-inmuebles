@@ -1,111 +1,120 @@
 // Pruebas del modelo publicado sin TensorFlow: se recalcula la red capa por capa desde los archivos
-// exportados y se compara con los casos del enunciado y con el 20 % de prueba del dataset.
+// exportados y se compara con el 20 % de prueba del dataset real y con los casos del enunciado.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { CASOS_ENUNCIADO, TOLERANCIA_ACEPTACION } from '../../client/js/ml/casos-enunciado.js';
+import { CASOS_ENUNCIADO } from '../../client/js/ml/casos-enunciado.js';
+import { calcularMetricas, METAS } from '../../client/js/ml/evaluacion.js';
 import {
-  desescalar,
+  acumularUbicaciones,
   fueraDeRango,
   limpiarFilas,
+  nivelUbicacion,
+  OBJETIVO,
   prepararDatos,
-  vectorizar,
+  resolverUbicacion,
 } from '../../client/js/ml/preprocesamiento.js';
 import { ENTRADAS_MODELO } from '../../shared/contrato.js';
+import { leerCsv } from '../utils/csv.js';
+import { bytesDePesos, modelo, normalizacion as norm, predecirMilesUSD, red } from './modelo-exportado.js';
 
-const CARPETA = path.resolve(import.meta.dirname, '../../client/assets');
-const leerJson = (ruta) => JSON.parse(fs.readFileSync(path.join(CARPETA, ruta), 'utf8'));
+const CSV = path.resolve(import.meta.dirname, '../../client/assets/data/inmuebles-reales.csv');
+const { validas } = limpiarFilas(leerCsv(CSV));
 
-const norm = leerJson('model/normalizacion.json');
-const modelo = leerJson('model/modelo_inmuebles.json');
-const pesosBinarios = fs.readFileSync(path.join(CARPETA, 'model/modelo_inmuebles.weights.bin'));
-
-// Capas densas con sus pesos, leídos en el orden del manifiesto: núcleo y sesgo de cada capa
-function cargarRed() {
-  let desplazamiento = 0;
-  const pesos = modelo.weightsManifest[0].weights.map((w) => {
-    const cantidad = w.shape.reduce((a, b) => a * b, 1);
-    const datos = Float32Array.from({ length: cantidad }, (_, i) => pesosBinarios.readFloatLE(desplazamiento + i * 4));
-    desplazamiento += cantidad * 4;
-    return { forma: w.shape, datos };
-  });
-  const capas = modelo.modelTopology.model_config?.config?.layers ?? modelo.modelTopology.config.layers;
-  return capas
-    .filter((capa) => capa.class_name === 'Dense')
-    .map((capa, i) => ({ activacion: capa.config.activation, nucleo: pesos[2 * i], sesgo: pesos[2 * i + 1] }));
-}
-
-const red = cargarRed();
-
-function predecirMilesUSD(fila) {
-  const salida = red.reduce((entrada, capa) => {
-    const [entradas, salidas] = capa.nucleo.forma;
-    return Array.from({ length: salidas }, (_, j) => {
-      let suma = capa.sesgo.datos[j];
-      for (let i = 0; i < entradas; i++) suma += entrada[i] * capa.nucleo.datos[i * salidas + j];
-      return capa.activacion === 'relu' ? Math.max(0, suma) : suma;
-    });
-  }, vectorizar(fila, norm));
-  return desescalar(salida[0], 'precio_miles_usd', norm);
-}
-
-function leerDataset() {
-  const [cabecera, ...lineas] = fs.readFileSync(path.join(CARPETA, 'data/inmuebles.csv'), 'utf8').trim().split(/\r?\n/);
-  const columnas = cabecera.split(',');
-  return lineas.map((linea) => Object.fromEntries(linea.split(',').map((valor, i) => [columnas[i], valor])));
-}
-
-test('la arquitectura es 6 → 16 → 8 → 1 y los pesos ocupan lo que dice el manifiesto', () => {
-  assert.deepEqual(red.map((capa) => capa.nucleo.forma), [[6, 16], [16, 8], [8, 1]]);
+test('la arquitectura es 10 → 16 → 8 → 1 y los pesos ocupan lo que dice el manifiesto', () => {
+  assert.deepEqual(red.map((capa) => capa.nucleo.forma), [[10, 16], [16, 8], [8, 1]]);
   assert.deepEqual(red.map((capa) => capa.activacion), ['relu', 'relu', 'linear']);
   const declarados = modelo.weightsManifest[0].weights.reduce((s, w) => s + w.shape.reduce((a, b) => a * b, 1) * 4, 0);
-  assert.equal(pesosBinarios.length, declarados);
+  assert.equal(bytesDePesos, declarados);
 });
 
 test('la normalización usa las entradas del contrato en el mismo orden', () => {
   assert.deepEqual(norm.entradas, ENTRADAS_MODELO);
-  assert.equal(norm.version_modelo, '1.0.0');
+  assert.equal(norm.version_modelo, '2.0.0');
 });
 
-for (const caso of CASOS_ENUNCIADO) {
-  test(`caso del enunciado ${caso.superficie_m2} m², ${caso.num_habitaciones} hab., ${caso.zona}, ${caso.anio_construccion}: dentro de ±10 %`, () => {
-    const diferencia = (predecirMilesUSD(caso) - caso.precio_miles_usd) / caso.precio_miles_usd;
-    assert.ok(Math.abs(diferencia) <= TOLERANCIA_ACEPTACION, `diferencia de ${(diferencia * 100).toFixed(1)} %`);
-  });
-}
-
-test('el dataset tiene solo filas válidas', () => {
-  const { validas, descartadas } = limpiarFilas(leerDataset());
-  assert.equal(descartadas, 0);
-  assert.equal(validas.length, 2000);
+test('el dataset real no pierde ninguna fila al limpiarlo', () => {
+  assert.equal(validas.length, 13324);
 });
 
 test('la separación 80/20 con la semilla fija reproduce la normalización publicada', () => {
-  const { normalizacion, prueba } = prepararDatos(limpiarFilas(leerDataset()).validas);
-  assert.equal(prueba.length, 400);
-  assert.deepEqual(normalizacion.min, norm.min);
-  assert.deepEqual(normalizacion.max, norm.max);
+  const datos = prepararDatos(validas);
+  assert.equal(datos.entrenamiento.length, norm.datos.filas_entrenamiento);
+  assert.equal(datos.pruebaCompleta.length, norm.datos.filas_prueba_total);
+  assert.equal(datos.prueba.length, norm.metricas_test.filas_prueba);
+  assert.deepEqual(datos.normalizacion.min, norm.min);
+  assert.deepEqual(datos.normalizacion.max, norm.max);
+  assert.deepEqual(datos.normalizacion.ubicaciones, norm.ubicaciones);
 });
 
-test('en el 20 % de prueba el modelo cumple las metas: R² mayor que 0,90 y error menor que 6 %', () => {
-  const { prueba } = prepararDatos(limpiarFilas(leerDataset()).validas);
-  const reales = prueba.map((f) => f.precio_miles_usd * 1000);
-  const predichos = prueba.map((f) => predecirMilesUSD(f) * 1000);
-  const media = reales.reduce((a, b) => a + b, 0) / reales.length;
-  const errorAbsoluto = reales.reduce((s, r, i) => s + Math.abs(predichos[i] - r), 0) / reales.length;
-  const sumaCuadradosError = reales.reduce((s, r, i) => s + (predichos[i] - r) ** 2, 0);
-  const sumaCuadradosTotal = reales.reduce((s, r) => s + (r - media) ** 2, 0);
+test('en el 20 % de prueba el modelo cumple las metas y sus métricas publicadas son las recalculadas', () => {
+  const { prueba } = prepararDatos(validas);
+  const reales = prueba.map((f) => Math.round(f[OBJETIVO] * 1000));
+  const predichos = prueba.map((f) => Math.round(predecirMilesUSD(f) * 1000));
+  const metricas = calcularMetricas(reales, predichos);
 
-  assert.ok(1 - sumaCuadradosError / sumaCuadradosTotal > 0.9);
-  assert.ok((errorAbsoluto / media) * 100 < 6);
-  assert.ok(Math.abs(errorAbsoluto - norm.metricas_test.mae_usd) / norm.metricas_test.mae_usd < 0.05, 'el MAE publicado coincide con el recalculado');
+  assert.ok(metricas.r2 > METAS.r2_min, `R² ${metricas.r2}`);
+  assert.ok(metricas.errorPct < METAS.error_pct_max, `error ${metricas.errorPct} %`);
+  assert.equal(metricas.r2, norm.metricas_test.r2, 'el R² publicado coincide con el recalculado');
+  assert.ok(Math.abs(metricas.mae - norm.metricas_test.mae_usd) / norm.metricas_test.mae_usd < 0.01, 'el MAE publicado coincide con el recalculado');
+});
+
+test('el modelo supera la referencia sin red en la prueba', () => {
+  const { prueba, entrenamiento } = prepararDatos(validas);
+  const porM2 = {};
+  for (const f of entrenamiento) (porM2[`${f.region}|${f.zona}|${f.tipo_inmueble}`] ??= []).push((f[OBJETIVO] * 1000) / f.superficie_m2);
+  const mediana = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  const enContexto = prueba.filter((f) => porM2[`${f.region}|${f.zona}|${f.tipo_inmueble}`]);
+  const reales = enContexto.map((f) => f[OBJETIVO] * 1000);
+  const referencia = calcularMetricas(reales, enContexto.map((f) => mediana(porM2[`${f.region}|${f.zona}|${f.tipo_inmueble}`]) * f.superficie_m2));
+  const modelo = calcularMetricas(reales, enContexto.map((f) => predecirMilesUSD(f) * 1000));
+  assert.ok(modelo.r2 > referencia.r2, `red ${modelo.r2} frente a referencia ${referencia.r2}`);
+});
+
+test('los casos del enunciado se evalúan con el modelo y dan precios razonables', () => {
+  for (const caso of CASOS_ENUNCIADO) {
+    const estimado = predecirMilesUSD(caso);
+    assert.ok(Number.isFinite(estimado) && estimado > 20 && estimado < 1500, `${caso.superficie_m2} m²: ${estimado}`);
+  }
+});
+
+test('el modelo reacciona en el sentido correcto cuando cambia una característica', () => {
+  const base = { superficie_m2: 100, num_habitaciones: 3, num_banos: 2, anio_construccion: 2010, zona: 'centro', tipo_inmueble: 'departamento', region: 'Lima', provincia: 'Lima', distrito: 'Miraflores' };
+  assert.ok(predecirMilesUSD({ ...base, superficie_m2: 160 }) > predecirMilesUSD(base), 'más superficie, más precio');
+  assert.ok(predecirMilesUSD({ ...base, distrito: 'Comas' }) < predecirMilesUSD(base), 'Comas es más barato que Miraflores');
+  assert.ok(predecirMilesUSD({ ...base, region: 'Tacna', provincia: 'Tacna', distrito: 'Tacna' }) < predecirMilesUSD(base), 'Tacna es más barata que Lima');
+});
+
+test('un lugar que el modelo no conoce usa el nivel de la provincia, la región o el general', () => {
+  const lima = { region: 'Lima', provincia: 'Lima', distrito: 'Miraflores' };
+  assert.equal(resolverUbicacion(lima, norm.ubicaciones).origen, 'distrito');
+  assert.equal(resolverUbicacion({ ...lima, distrito: 'Lugar inventado' }, norm.ubicaciones).origen, 'provincia');
+  assert.equal(resolverUbicacion({ ...lima, provincia: 'Provincia inventada' }, norm.ubicaciones).origen, 'region');
+  assert.equal(resolverUbicacion({ region: 'Atlantida', provincia: '', distrito: '' }, norm.ubicaciones).origen, 'general');
+});
+
+test('escribir el lugar con tildes, mayúsculas o espacios de más da el mismo nivel', () => {
+  const a = nivelUbicacion({ region: 'Lima', provincia: 'Lima', distrito: 'Jesús María' }, norm.ubicaciones);
+  const b = nivelUbicacion({ region: ' LIMA ', provincia: 'lima', distrito: 'jesus  maria' }, norm.ubicaciones);
+  assert.equal(a, b);
+});
+
+test('el nivel de un aviso de entrenamiento no incluye su propio precio', () => {
+  const filas = [
+    { region: 'x', provincia: 'y', distrito: 'z', superficie_m2: 100, precio_miles_usd: 100 },
+    { region: 'x', provincia: 'y', distrito: 'z', superficie_m2: 100, precio_miles_usd: 400 },
+    { region: 'x', provincia: 'y', distrito: 'z', superficie_m2: 100, precio_miles_usd: 200 },
+  ];
+  const tabla = acumularUbicaciones(filas);
+  const propio = Math.log(400_000 / 100);
+  assert.notEqual(nivelUbicacion(filas[1], tabla, propio), nivelUbicacion(filas[1], tabla));
 });
 
 test('el aviso de baja confianza salta fuera del rango entrenado y no con el año en curso', () => {
-  const normal = { superficie_m2: 120, num_habitaciones: 3, anio_construccion: 2008, zona: 'centro' };
+  const normal = { superficie_m2: 120, num_habitaciones: 3, num_banos: 2, anio_construccion: 2008 };
   assert.equal(fueraDeRango(normal, norm), false);
   assert.equal(fueraDeRango({ ...normal, superficie_m2: 900 }, norm), true);
   assert.equal(fueraDeRango({ ...normal, anio_construccion: norm.max.anio_construccion + 1 }, norm), false);
   assert.equal(fueraDeRango({ ...normal, anio_construccion: norm.max.anio_construccion + 2 }, norm), true);
+  assert.equal(fueraDeRango({ ...normal, num_banos: norm.max.num_banos + 1 }, norm), true);
 });

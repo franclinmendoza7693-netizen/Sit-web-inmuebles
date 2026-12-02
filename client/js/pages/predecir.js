@@ -7,12 +7,18 @@ import { explicarPrecio, predecirPrecio } from '../ml/prediccion.js';
 import { leerMetricasModelo } from '../ml/metricas.js';
 import { etiqueta, formatearPEN, formatearUSD } from '../utils/formato.js';
 import { limpiarErrores, pintarErrores } from '../utils/formulario.js';
-import { ETIQUETAS, LIMITES, STORAGE, ZONAS } from '/shared/contrato.js';
+import { activarSugerenciasUbicacion } from '../utils/ubicacion.js';
+import { ETIQUETAS, LIMITES, STORAGE, TIPOS_INMUEBLE, ZONAS } from '/shared/contrato.js';
 
 iniciarLayout();
 
 const PUNTOS_SUPERFICIE = [40, 80, 120, 160, 200, 250, 300, 350, 400];
 const DURACION_ANIMACION_MS = 700;
+const TEXTO_UBICACION = {
+  provincia: 'No hay avisos de ese distrito: la estimación usa el precio típico de la provincia.',
+  region: 'No hay avisos de esa provincia: la estimación usa el precio típico de la región.',
+  general: 'No conocemos ese lugar: la estimación usa el precio típico del país y es menos confiable.',
+};
 
 if (protegerPagina()) iniciar();
 
@@ -25,6 +31,7 @@ function iniciar() {
   const txtPrecioPEN = document.getElementById('resultado-precio-pen');
   const txtRango = document.getElementById('resultado-rango');
   const avisoFueraRango = document.getElementById('aviso-fuera-rango');
+  const avisoUbicacion = document.getElementById('aviso-ubicacion');
   const contHistorial = document.getElementById('historial-predicciones');
 
   let ultimaPrediccion = null;
@@ -45,6 +52,7 @@ function iniciar() {
       const modelo = await leerMetricasModelo();
       document.getElementById('modelo-info').lastChild.textContent =
         ` Modelo v${modelo.version_modelo} · R² ${modelo.metricas_test.r2}`;
+      activarSugerenciasUbicacion(form, modelo.ubicaciones);
     } catch {
       // la etiqueta del modelo es informativa: sin ella la página funciona igual
     }
@@ -52,13 +60,19 @@ function iniciar() {
 
   function validarEntrada(datos) {
     const errores = {};
-    for (const campo of ['superficie_m2', 'num_habitaciones', 'anio_construccion']) {
+    for (const campo of ['superficie_m2', 'num_habitaciones', 'num_banos', 'anio_construccion']) {
       const { min, max } = LIMITES[campo];
       if (!Number.isFinite(datos[campo]) || datos[campo] < min || datos[campo] > max) {
         errores[campo] = `Debe estar entre ${min} y ${max}.`;
       }
     }
     if (!ZONAS.includes(datos.zona)) errores.zona = 'Selecciona una zona válida.';
+    if (!TIPOS_INMUEBLE.includes(datos.tipo_inmueble)) errores.tipo_inmueble = 'Selecciona un tipo válido.';
+    for (const campo of ['region', 'provincia', 'distrito']) {
+      if (!datos[campo] || datos[campo].length > LIMITES.ubicacion.max) {
+        errores[campo] = `Escribe un valor de hasta ${LIMITES.ubicacion.max} caracteres.`;
+      }
+    }
     return errores;
   }
 
@@ -69,7 +83,12 @@ function iniciar() {
     const datos = {
       superficie_m2: Number(form.elements.superficie_m2?.value),
       num_habitaciones: Number(form.elements.num_habitaciones?.value),
+      num_banos: Number(form.elements.num_banos?.value),
       zona: String(form.elements.zona?.value || '').trim().toLowerCase(),
+      tipo_inmueble: String(form.elements.tipo_inmueble?.value || '').trim().toLowerCase(),
+      region: String(form.elements.region?.value || '').trim(),
+      provincia: String(form.elements.provincia?.value || '').trim(),
+      distrito: String(form.elements.distrito?.value || '').trim(),
       anio_construccion: Number(form.elements.anio_construccion?.value),
     };
 
@@ -94,6 +113,8 @@ function iniciar() {
       document.getElementById('rango-max').textContent = formatearUSD(res.rango_max_usd);
       txtRango.textContent = `Rango estimado: ${formatearUSD(res.rango_min_usd)} — ${formatearUSD(res.rango_max_usd)} (error medio del modelo: ±${res.error_pct} %)`;
       avisoFueraRango.hidden = !res.fuera_de_rango;
+      avisoUbicacion.hidden = res.ubicacion_basada_en === 'distrito';
+      avisoUbicacion.textContent = TEXTO_UBICACION[res.ubicacion_basada_en] ?? '';
 
       ultimaPrediccion = {
         ...datos,
@@ -193,7 +214,7 @@ function iniciar() {
     titulo.textContent = `Curva de sensibilidad · zona ${ETIQUETAS[datosBase.zona] ?? datosBase.zona}`;
     const subtitulo = document.createElement('p');
     subtitulo.className = 'ip-nota';
-    subtitulo.textContent = `${datosBase.num_habitaciones} hab., año ${datosBase.anio_construccion}: precio según la superficie.`;
+    subtitulo.textContent = `${datosBase.num_habitaciones} hab., ${datosBase.num_banos} baños, año ${datosBase.anio_construccion}: precio según la superficie.`;
     caja.append(titulo, subtitulo);
 
     const puntos = await Promise.all(
@@ -281,10 +302,10 @@ function iniciar() {
         const info = document.createElement('div');
         const titulo = document.createElement('strong');
         titulo.className = 'd-block';
-        titulo.textContent = `${p.superficie_m2} m² · ${p.num_habitaciones} hab. · ${etiqueta(p.zona)}`;
+        titulo.textContent = `${p.superficie_m2} m² · ${p.num_habitaciones} hab. · ${p.num_banos ?? '—'} baños · ${etiqueta(p.zona)}`;
         const sub = document.createElement('small');
         sub.className = 'text-secondary';
-        sub.textContent = `Año ${p.anio_construccion}`;
+        sub.textContent = [p.distrito, `año ${p.anio_construccion}`].filter(Boolean).join(' · ');
         info.append(titulo, sub);
 
         const precio = document.createElement('span');

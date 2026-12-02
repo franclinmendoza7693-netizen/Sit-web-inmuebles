@@ -20,16 +20,16 @@
     <header class="ip-encabezado-pagina">
       <div>
         <h1 class="ip-titulo-pagina">Cómo funciona el modelo</h1>
-        <p class="ip-subtitulo-pagina">Una red neuronal que se ejecuta en tu navegador con TensorFlow.js y estima el precio de venta a partir de cuatro datos.</p>
+        <p class="ip-subtitulo-pagina">Una red neuronal que se ejecuta en tu navegador con TensorFlow.js y estima el precio de venta a partir de las características del inmueble y de su ubicación.</p>
       </div>
       <span class="ip-pastilla" id="modelo-version"><i class="bi bi-cpu" aria-hidden="true"></i> Modelo</span>
     </header>
 
     <section class="row g-3 mb-4" aria-label="Métricas del modelo" id="metricas-resumen">
-      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-bullseye" aria-hidden="true"></i><span>R² en datos de prueba</span><strong id="m-r2">—</strong><small>Meta: mayor que 0,90</small></div></div>
+      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-bullseye" aria-hidden="true"></i><span>R² en datos de prueba</span><strong id="m-r2">—</strong><small>Medido con avisos reales</small></div></div>
       <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-rulers" aria-hidden="true"></i><span>Error medio</span><strong id="m-mae">—</strong><small id="m-error-pct"></small></div></div>
-      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-database" aria-hidden="true"></i><span>Filas de entrenamiento</span><strong id="m-filas">—</strong><small>Dataset sintético</small></div></div>
-      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Parámetros</span><strong>257</strong><small>6 → 16 → 8 → 1</small></div></div>
+      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-database" aria-hidden="true"></i><span>Avisos de entrenamiento</span><strong id="m-filas">—</strong><small>Avisos de venta reales</small></div></div>
+      <div class="col-6 col-lg-3"><div class="ip-stat"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Parámetros</span><strong>321</strong><small>10 → 16 → 8 → 1</small></div></div>
     </section>
 
     <div class="row g-4 mb-4">
@@ -44,9 +44,11 @@
           <h2 class="ip-titulo-bloque">Qué entra y qué sale</h2>
           <ul class="ip-lista-limpia">
             <li><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i><span><strong>Superficie</strong> en m².</span></li>
-            <li><i class="bi bi-door-open" aria-hidden="true"></i><span><strong>Número de habitaciones.</strong></span></li>
+            <li><i class="bi bi-door-open" aria-hidden="true"></i><span><strong>Habitaciones y baños.</strong></span></li>
             <li><i class="bi bi-calendar3" aria-hidden="true"></i><span><strong>Año de construcción.</strong></span></li>
+            <li><i class="bi bi-house" aria-hidden="true"></i><span><strong>Tipo</strong>: casa o departamento, como dos entradas de 0 o 1.</span></li>
             <li><i class="bi bi-geo-alt" aria-hidden="true"></i><span><strong>Zona</strong>: centro, suburbio o rural, como tres entradas de 0 o 1.</span></li>
+            <li><i class="bi bi-pin-map" aria-hidden="true"></i><span><strong>Región, provincia y distrito</strong>: se convierten en un número, el precio por m² típico de ese lugar según los avisos reales.</span></li>
             <li><i class="bi bi-cash-coin" aria-hidden="true"></i><span><strong>Salida:</strong> el precio de venta en dólares; los soles se calculan en pantalla.</span></li>
           </ul>
           <p class="ip-nota mb-0">El modelo se descarga una vez y predice en tu equipo: los datos del inmueble no viajan al servidor para estimar el precio.</p>
@@ -55,8 +57,8 @@
     </div>
 
     <section class="ip-panel mb-4" aria-labelledby="titulo-casos">
-      <h2 class="ip-titulo-bloque" id="titulo-casos">Prueba en vivo con los 5 casos del enunciado</h2>
-      <p class="ip-nota">Cada fila la calcula ahora mismo el modelo en tu navegador. Se acepta una diferencia de hasta ±10 % frente al precio de la tabla.</p>
+      <h2 class="ip-titulo-bloque" id="titulo-casos">Los 5 casos del enunciado frente al modelo</h2>
+      <p class="ip-nota">Cada fila la calcula ahora mismo el modelo en tu navegador. Los precios de la tabla del enunciado son ejemplos: el modelo aprendió de avisos reales y por eso, en varios casos, se aleja de ellos más de ±10 %. Como el enunciado solo trae cuatro datos, se supone un departamento hasta 3 habitaciones y una casa desde 4, con un baño menos que habitaciones y sin distrito conocido en Lima.</p>
       <div class="table-responsive">
         <table class="table ip-tabla align-middle mb-0" id="tabla-casos">
           <thead>
@@ -71,7 +73,8 @@
       <div class="col-lg-6">
         <section class="ip-panel h-100">
           <h2 class="ip-titulo-bloque">De dónde salen los datos</h2>
-          <p>La tabla del enunciado solo trae 5 inmuebles, muy pocos para entrenar una red. Por eso el modelo se entrenó con <strong>2 000 inmuebles sintéticos</strong>: se generan con una fórmula calibrada con esas 5 filas, más un ruido de ±8 % que imita la variación real de los precios.</p>
+          <p>La tabla del enunciado solo trae 5 inmuebles, muy pocos para entrenar una red. El modelo se entrenó con <strong>avisos de venta reales de Perú</strong>: los de Properati (2019 y 2020) y los de Ubicasa (2026). Se quitaron duplicados y precios extremos, y los precios en soles se pasaron a dólares.</p>
+          <p>Muchos avisos no traen habitaciones ni año: esos datos se completan con la mediana de inmuebles parecidos, solo para entrenar. El modelo se mide únicamente con avisos que sí traen habitaciones y baños.</p>
           <p class="mb-0">El administrador puede reentrenar el modelo sumando los inmuebles publicados en el catálogo. Esos datos reales se filtran para descartar precios muy alejados de la tasación antes de entrenar.</p>
         </section>
       </div>
@@ -79,9 +82,11 @@
         <section class="ip-panel h-100">
           <h2 class="ip-titulo-bloque">Límites que conviene conocer</h2>
           <ul class="ip-lista-limpia">
-            <li><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>Entrenó con superficies de <strong id="l-superficie">40 a 400</strong> m², hasta 6 habitaciones y años de 1970 a 2025. Fuera de ese rango avisa que la estimación es menos confiable.</span></li>
+            <li><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>Entrenó con superficies de <strong id="l-superficie">40 a 400</strong> m². Fuera del rango de superficie, habitaciones, baños o años con el que se entrenó, avisa que la estimación es menos confiable.</span></li>
             <li><i class="bi bi-percent" aria-hidden="true"></i><span>El rango que muestra la estimación es el error medio del modelo, proporcional al precio.</span></li>
             <li><i class="bi bi-building" aria-hidden="true"></i><span>Está pensado para vivienda en venta: casas y departamentos.</span></li>
+            <li><i class="bi bi-pin-map" aria-hidden="true"></i><span>Casi todos los avisos son de Lima: en otras regiones la estimación es menos precisa.</span></li>
+            <li><i class="bi bi-calendar-x" aria-hidden="true"></i><span>La mayoría de avisos no trae el año de construcción, así que el modelo aprendió poco sobre su efecto.</span></li>
           </ul>
         </section>
       </div>

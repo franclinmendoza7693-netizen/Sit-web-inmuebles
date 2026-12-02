@@ -3,6 +3,7 @@ import { crearCardInmueble } from '../components/card-inmueble.js';
 import { crearEsqueletos } from '../components/esqueleto.js';
 import { iniciarLayout } from '../components/layout.js';
 import { mostrarToast } from '../components/toast.js';
+import { leerErrorPorcentual } from '../ml/metricas.js';
 import { deUSD, aUSD } from '../utils/formato.js';
 import {
   guardarMoneda,
@@ -27,6 +28,12 @@ let vista = leerVista();
 let ultimosItems = [];
 let totalInicialMostrado = false;
 
+// La cifra de la portada sale del modelo publicado: así nunca queda desactualizada
+async function mostrarErrorDelModelo() {
+  const error = await leerErrorPorcentual();
+  document.getElementById('cifra-error').textContent = `${Math.round(error)} %`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const formFiltros = document.getElementById('form-filtros');
   const contenedor = document.getElementById('lista-inmuebles');
@@ -40,6 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById(`moneda-${moneda.toLowerCase()}`).checked = true;
   document.getElementById(`vista-${vista}`).checked = true;
   pintarSimboloMoneda();
+  mostrarErrorDelModelo();
   cargarInmuebles();
 
   selectOrden.addEventListener('change', () => {

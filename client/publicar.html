@@ -51,15 +51,18 @@
           </div>
           <div class="col-md-4">
             <label class="form-label" for="pub-region">Región</label>
-            <input class="form-control" id="pub-region" name="region" maxlength="60" required placeholder="Ej. La Libertad">
+            <input class="form-control" id="pub-region" name="region" list="lista-regiones" maxlength="60" required placeholder="Ej. La Libertad" autocomplete="off">
           </div>
           <div class="col-md-4">
             <label class="form-label" for="pub-provincia">Provincia</label>
-            <input class="form-control" id="pub-provincia" name="provincia" maxlength="60" required placeholder="Ej. Trujillo">
+            <input class="form-control" id="pub-provincia" name="provincia" list="lista-provincias" maxlength="60" required placeholder="Ej. Trujillo" autocomplete="off">
           </div>
           <div class="col-md-4">
             <label class="form-label" for="pub-distrito">Distrito</label>
-            <input class="form-control" id="pub-distrito" name="distrito" maxlength="60" required placeholder="Ej. Víctor Larco Herrera">
+            <input class="form-control" id="pub-distrito" name="distrito" list="lista-distritos" maxlength="60" required placeholder="Ej. Víctor Larco Herrera" autocomplete="off">
+            <datalist id="lista-regiones"></datalist>
+            <datalist id="lista-provincias"></datalist>
+            <datalist id="lista-distritos"></datalist>
           </div>
           <div class="col-12">
             <label class="form-label" for="pub-direccion">Dirección <span class="text-secondary">(opcional)</span></label>
@@ -75,15 +78,19 @@
       <section class="ip-panel mb-4" aria-labelledby="paso-2">
         <h2 class="ip-paso" id="paso-2"><span class="ip-paso__num">2</span> Características y precio</h2>
         <div class="row g-3">
-          <div class="col-md-4">
+          <div class="col-6 col-md-3">
             <label class="form-label" for="pub-superficie">Superficie (m²)</label>
             <input class="form-control" id="pub-superficie" name="superficie_m2" type="number" min="20" max="1000" required placeholder="120">
           </div>
-          <div class="col-md-4">
+          <div class="col-6 col-md-3">
             <label class="form-label" for="pub-habitaciones">Habitaciones</label>
             <input class="form-control" id="pub-habitaciones" name="num_habitaciones" type="number" min="1" max="10" required placeholder="3">
           </div>
-          <div class="col-md-4">
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="pub-banos">Baños</label>
+            <input class="form-control" id="pub-banos" name="num_banos" type="number" min="1" max="10" required placeholder="2">
+          </div>
+          <div class="col-6 col-md-3">
             <label class="form-label" for="pub-anio">Año de construcción</label>
             <input class="form-control" id="pub-anio" name="anio_construccion" type="number" min="1950" max="2026" required placeholder="2010">
           </div>

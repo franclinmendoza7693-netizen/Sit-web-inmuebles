@@ -409,6 +409,11 @@
                   "type": "text"
                 },
                 {
+                  "key": "num_banos",
+                  "value": "3",
+                  "type": "text"
+                },
+                {
                   "key": "anio_construccion",
                   "value": "2010",
                   "type": "text"
@@ -595,7 +600,7 @@
             "url": "{{base}}/predicciones",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"superficie_m2\": 120,\n  \"num_habitaciones\": 3,\n  \"zona\": \"centro\",\n  \"anio_construccion\": 2008,\n  \"precio_estimado_usd\": 313291,\n  \"version_modelo\": \"1.0.0\"\n}",
+              "raw": "{\n  \"superficie_m2\": 120,\n  \"num_habitaciones\": 3,\n  \"num_banos\": 2,\n  \"zona\": \"centro\",\n  \"tipo_inmueble\": \"departamento\",\n  \"region\": \"Lima\",\n  \"provincia\": \"Lima\",\n  \"distrito\": \"Miraflores\",\n  \"anio_construccion\": 2008,\n  \"precio_estimado_usd\": 236567,\n  \"version_modelo\": \"2.0.0\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

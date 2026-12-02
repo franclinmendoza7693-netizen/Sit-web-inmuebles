@@ -8,12 +8,11 @@ import { etiqueta, formatearUSD } from '../utils/formato.js';
 iniciarLayout();
 
 const CAPAS = [
-  { nombre: 'Entradas', nodos: 6 },
+  { nombre: 'Entradas', nodos: 10 },
   { nombre: 'Capa 1 · ReLU', nodos: 16 },
   { nombre: 'Capa 2 · ReLU', nodos: 8 },
   { nombre: 'Salida', nodos: 1 },
 ];
-const RUTA_CSV = '/assets/data/inmuebles.csv';
 
 document.addEventListener('DOMContentLoaded', () => {
   dibujarRed(document.getElementById('diagrama-red'));
@@ -29,17 +28,10 @@ async function mostrarMetricas() {
     document.getElementById('m-r2').textContent = String(m.r2).replace('.', ',');
     document.getElementById('m-mae').textContent = formatearUSD(m.mae_usd);
     if (m.error_pct) document.getElementById('m-error-pct').textContent = `${String(m.error_pct).replace('.', ',')} % del precio medio`;
+    document.getElementById('m-filas').textContent = new Intl.NumberFormat('es-PE').format(modelo.datos.filas_entrenamiento);
     document.getElementById('l-superficie').textContent = `${modelo.min.superficie_m2} a ${modelo.max.superficie_m2}`;
   } catch {
     // las cifras son informativas: sin ellas la página sigue mostrando la prueba en vivo
-  }
-
-  try {
-    const csv = await (await fetch(RUTA_CSV)).text();
-    const filas = csv.trim().split(/\r?\n/).length - 1;
-    document.getElementById('m-filas').textContent = new Intl.NumberFormat('es-PE').format(filas);
-  } catch {
-    document.getElementById('m-filas').textContent = '2 000';
   }
 }
 
@@ -90,7 +82,7 @@ function dibujarRed(contenedor) {
     return el;
   };
 
-  const svg = nodo('svg', { viewBox: `0 0 ${ancho} ${alto}`, class: 'ip-svg w-100', role: 'img', 'aria-label': 'Red neuronal de 6 entradas, dos capas ocultas de 16 y 8 neuronas y una salida' });
+  const svg = nodo('svg', { viewBox: `0 0 ${ancho} ${alto}`, class: 'ip-svg w-100', role: 'img', 'aria-label': 'Red neuronal de 10 entradas, dos capas ocultas de 16 y 8 neuronas y una salida' });
 
   for (let c = 0; c < CAPAS.length - 1; c++) {
     for (const origen of posiciones[c]) {

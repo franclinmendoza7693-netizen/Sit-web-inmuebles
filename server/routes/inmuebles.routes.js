@@ -11,6 +11,7 @@ import { verificarToken } from '../middlewares/auth.js';
 import {
   entre,
   reglasCaracteristicas,
+  reglasTipoYUbicacion,
   reglaPrecioEstimado,
   reglaVersionModelo,
 } from '../middlewares/reglas-inmueble.js';
@@ -116,12 +117,7 @@ const textoOpcional = (campo, max) =>
 const reglasPublicar = [
   textoObligatorio('titulo', 120),
   textoOpcional('descripcion', DESCRIPCION_MAX),
-  body('tipo_inmueble')
-    .isIn(TIPOS_INMUEBLE)
-    .withMessage(`Debe ser uno de: ${TIPOS_INMUEBLE.join(', ')}`),
-  textoObligatorio('region', 60),
-  textoObligatorio('provincia', 60),
-  textoObligatorio('distrito', 60),
+  ...reglasTipoYUbicacion,
   textoOpcional('direccion', 150),
   ...reglasCaracteristicas,
   body('precio_venta_usd')

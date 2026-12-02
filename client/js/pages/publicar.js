@@ -4,12 +4,24 @@ import { protegerPagina } from '../auth.js';
 import { iniciarLayout } from '../components/layout.js';
 import { predecirPrecio } from '../ml/prediccion.js';
 import { formatearPEN, formatearUSD } from '../utils/formato.js';
+import { leerMetricasModelo } from '../ml/metricas.js';
 import { limpiarErrores, pintarErrores } from '../utils/formulario.js';
+import { activarSugerenciasUbicacion } from '../utils/ubicacion.js';
 import { LIMITES, STORAGE } from '/shared/contrato.js';
 
 iniciarLayout();
 
-const CAMPOS_MODELO = ['superficie_m2', 'num_habitaciones', 'zona', 'anio_construccion'];
+const CAMPOS_MODELO = [
+  'superficie_m2',
+  'num_habitaciones',
+  'num_banos',
+  'zona',
+  'anio_construccion',
+  'tipo_inmueble',
+  'region',
+  'provincia',
+  'distrito',
+];
 const DIFERENCIA_QUE_ALERTA = 0.2; // más de 20 % de distancia con la tasación
 const REDONDEO_PRECIO = 500;
 
@@ -26,6 +38,7 @@ function inicializar() {
   let estimacionActual = null;
   let urlsPreview = [];
 
+  cargarSugerenciasUbicacion();
   cargarPrediccionGuardada();
 
   for (const nombre of CAMPOS_MODELO) {
@@ -38,6 +51,14 @@ function inicializar() {
   inputFotos.addEventListener('change', () => aplicarArchivos(Array.from(inputFotos.files)));
   activarArrastrar();
   form.addEventListener('submit', manejarEnvio);
+
+  async function cargarSugerenciasUbicacion() {
+    try {
+      activarSugerenciasUbicacion(form, (await leerMetricasModelo()).ubicaciones);
+    } catch {
+      // las sugerencias son una ayuda: sin ellas se escribe el lugar a mano
+    }
+  }
 
   // Precarga datos si el usuario llegó desde predecir.html
   function cargarPrediccionGuardada() {
@@ -53,7 +74,7 @@ function inicializar() {
       if (Number.isFinite(Number(guardada.precio_estimado_usd))) {
         estimacionActual = {
           precio_estimado_usd: Number(guardada.precio_estimado_usd),
-          version_modelo: guardada.version_modelo || '1.0.0',
+          version_modelo: guardada.version_modelo,
         };
         mostrarComparativa();
       } else {
@@ -68,10 +89,16 @@ function inicializar() {
     const datos = {
       superficie_m2: Number(form.elements.superficie_m2?.value),
       num_habitaciones: Number(form.elements.num_habitaciones?.value),
+      num_banos: Number(form.elements.num_banos?.value),
       zona: String(form.elements.zona?.value || '').trim().toLowerCase(),
       anio_construccion: Number(form.elements.anio_construccion?.value),
+      tipo_inmueble: String(form.elements.tipo_inmueble?.value || '').trim().toLowerCase(),
+      region: String(form.elements.region?.value || '').trim(),
+      provincia: String(form.elements.provincia?.value || '').trim(),
+      distrito: String(form.elements.distrito?.value || '').trim(),
     };
-    if (!datos.superficie_m2 || !datos.num_habitaciones || !datos.zona || !datos.anio_construccion) return;
+    const completos = CAMPOS_MODELO.every((campo) => datos[campo]);
+    if (!completos) return;
 
     try {
       const res = await predecirPrecio(datos);
@@ -237,7 +264,7 @@ function inicializar() {
 
   function validarCamposLocales() {
     const errores = {};
-    for (const campo of ['superficie_m2', 'num_habitaciones', 'anio_construccion', 'precio_venta_usd']) {
+    for (const campo of ['superficie_m2', 'num_habitaciones', 'num_banos', 'anio_construccion', 'precio_venta_usd']) {
       const valor = Number(form.elements[campo]?.value);
       const { min, max } = LIMITES[campo];
       if (!Number.isFinite(valor) || valor < min || valor > max) errores[campo] = `Debe estar entre ${min} y ${max}.`;

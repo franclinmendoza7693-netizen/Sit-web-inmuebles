@@ -29,6 +29,42 @@
       <div class="col-lg-5">
         <form id="form-prediccion" class="ip-panel ip-form-fijo" novalidate>
           <h2 class="ip-titulo-bloque">Datos del inmueble</h2>
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label class="form-label" for="pred-tipo">Tipo de inmueble</label>
+              <select class="form-select" id="pred-tipo" name="tipo_inmueble" required>
+                <option value="">Elige</option>
+                <option value="casa">Casa</option>
+                <option value="departamento">Departamento</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="pred-zona">Zona</label>
+              <select class="form-select" id="pred-zona" name="zona" required>
+                <option value="">Elige</option>
+                <option value="centro">Centro</option>
+                <option value="suburbio">Suburbio</option>
+                <option value="rural">Rural</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-12">
+              <label class="form-label" for="pred-region">Región</label>
+              <input class="form-control" id="pred-region" name="region" list="lista-regiones" maxlength="60" required placeholder="Ej. Lima" autocomplete="off">
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="pred-provincia">Provincia</label>
+              <input class="form-control" id="pred-provincia" name="provincia" list="lista-provincias" maxlength="60" required placeholder="Ej. Lima" autocomplete="off">
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="pred-distrito">Distrito</label>
+              <input class="form-control" id="pred-distrito" name="distrito" list="lista-distritos" maxlength="60" required placeholder="Ej. Miraflores" autocomplete="off">
+            </div>
+            <datalist id="lista-regiones"></datalist>
+            <datalist id="lista-provincias"></datalist>
+            <datalist id="lista-distritos"></datalist>
+          </div>
           <div class="mb-3">
             <label class="form-label" for="pred-superficie">Superficie</label>
             <div class="input-group has-validation">
@@ -36,22 +72,19 @@
               <span class="input-group-text">m²</span>
             </div>
           </div>
-          <div class="mb-3">
-            <label class="form-label" for="pred-habitaciones">Número de habitaciones</label>
-            <input class="form-control" id="pred-habitaciones" name="num_habitaciones" type="number" min="1" max="10" step="1" required placeholder="Ej. 3">
-          </div>
-          <div class="mb-3">
-            <label class="form-label" for="pred-zona">Ubicación (zona)</label>
-            <select class="form-select" id="pred-zona" name="zona" required>
-              <option value="">Elige una zona</option>
-              <option value="centro">Centro</option>
-              <option value="suburbio">Suburbio</option>
-              <option value="rural">Rural</option>
-            </select>
-          </div>
-          <div class="mb-4">
-            <label class="form-label" for="pred-anio">Año de construcción</label>
-            <input class="form-control" id="pred-anio" name="anio_construccion" type="number" min="1950" max="2026" step="1" required placeholder="Ej. 2010">
+          <div class="row g-3 mb-4">
+            <div class="col-4">
+              <label class="form-label" for="pred-habitaciones">Habitaciones</label>
+              <input class="form-control" id="pred-habitaciones" name="num_habitaciones" type="number" min="1" max="10" step="1" required placeholder="3">
+            </div>
+            <div class="col-4">
+              <label class="form-label" for="pred-banos">Baños</label>
+              <input class="form-control" id="pred-banos" name="num_banos" type="number" min="1" max="10" step="1" required placeholder="2">
+            </div>
+            <div class="col-4">
+              <label class="form-label" for="pred-anio">Año</label>
+              <input class="form-control" id="pred-anio" name="anio_construccion" type="number" min="1950" max="2026" step="1" required placeholder="2010">
+            </div>
           </div>
           <button class="btn btn-ip btn-lg w-100" id="btn-predecir" type="submit">
             <i class="bi bi-cpu me-1" aria-hidden="true"></i> Estimar precio
@@ -65,7 +98,7 @@
           <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
           <h2>Tu estimación aparecerá aquí</h2>
           <ol>
-            <li>Completa los cuatro datos del inmueble.</li>
+            <li>Completa los datos del inmueble: tipo, ubicación, superficie, habitaciones, baños y año.</li>
             <li>Pulsa «Estimar precio»: el modelo responde al instante.</li>
             <li>Revisa el rango, qué factores influyen y propiedades parecidas.</li>
             <li>Si quieres, publícalo con ese precio como referencia.</li>
@@ -89,6 +122,8 @@
               <div>Los datos están fuera del rango usual del modelo: la estimación es menos confiable.</div>
             </div>
           </div>
+
+          <div id="aviso-ubicacion" class="alert alert-info small" role="status" hidden></div>
 
           <div class="ip-bloque">
             <h3 class="ip-titulo-bloque">¿Por qué este precio?</h3>

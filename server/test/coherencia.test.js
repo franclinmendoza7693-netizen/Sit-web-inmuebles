@@ -13,6 +13,7 @@ import {
   ZONAS,
 } from '../../shared/contrato.js';
 import { INMUEBLES, PREDICCIONES_ANA, USUARIOS } from '../database/datos-prueba.js';
+import { predecirMilesUSD } from './modelo-exportado.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '../..');
 const leer = (ruta) => fs.readFileSync(path.join(RAIZ, ruta), 'utf8');
@@ -37,7 +38,7 @@ test('los ENUM del esquema SQL son los valores cerrados del contrato', () => {
 test('los límites de los formularios HTML son los del contrato', () => {
   for (const pagina of ['predecir.html', 'publicar.html']) {
     const html = leer(`client/${pagina}`);
-    for (const campo of ['superficie_m2', 'num_habitaciones', 'anio_construccion']) {
+    for (const campo of ['superficie_m2', 'num_habitaciones', 'num_banos', 'anio_construccion']) {
       const [, min, max] = html.match(new RegExp(`name="${campo}"[^>]*min="(\\d+)"[^>]*max="(\\d+)"`));
       assert.deepEqual([Number(min), Number(max)], [LIMITES[campo].min, LIMITES[campo].max], `${pagina}: ${campo}`);
     }
@@ -51,6 +52,7 @@ test('las opciones de zona y tipo de los formularios son las del contrato', () =
     ['publicar.html', 'zona', ZONAS],
     ['publicar.html', 'tipo_inmueble', TIPOS_INMUEBLE],
     ['predecir.html', 'zona', ZONAS],
+    ['predecir.html', 'tipo_inmueble', TIPOS_INMUEBLE],
   ]) {
     const bloque = leer(`client/${pagina}`).match(new RegExp(`name="${campo}"[^>]*>([\\s\\S]*?)</select>`))[1];
     mismos([...bloque.matchAll(/value="([^"]+)"/g)].map((m) => m[1]).filter(Boolean), esperado);
@@ -93,13 +95,20 @@ test('los datos de prueba cumplen las reglas de la API', () => {
     assert.ok(ZONAS.includes(inmueble.zona), inmueble.titulo);
     assert.ok(TIPOS_INMUEBLE.includes(inmueble.tipo_inmueble), inmueble.titulo);
     assert.ok(ESTADOS_INMUEBLE.includes(inmueble.estado), inmueble.titulo);
-    for (const campo of ['superficie_m2', 'num_habitaciones', 'anio_construccion']) {
+    for (const campo of ['superficie_m2', 'num_habitaciones', 'num_banos', 'anio_construccion']) {
       assert.ok(inmueble[campo] >= LIMITES[campo].min && inmueble[campo] <= LIMITES[campo].max, `${inmueble.titulo}: ${campo}`);
     }
     assert.ok(inmueble.titulo.length <= 120);
   }
-  assert.ok(PREDICCIONES_ANA.every((p) => ZONAS.includes(p.zona)));
+  assert.ok(PREDICCIONES_ANA.every((p) => ZONAS.includes(p.zona) && TIPOS_INMUEBLE.includes(p.tipo_inmueble)));
   assert.equal(USUARIOS.filter((u) => u.rol === 'admin').length, 1);
+});
+
+test('el precio estimado de cada dato de prueba es el que tasa el modelo publicado', () => {
+  for (const dato of [...INMUEBLES, ...PREDICCIONES_ANA]) {
+    const tasado = Math.round(predecirMilesUSD(dato) * 1000);
+    assert.equal(dato.precio_estimado_usd, tasado, `${dato.titulo ?? dato.distrito}: el modelo tasa ${tasado}`);
+  }
 });
 
 test('cada inmueble de prueba tiene fotos que existen y que corresponden a su tipo', () => {
