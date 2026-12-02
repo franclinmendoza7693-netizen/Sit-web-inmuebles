@@ -122,25 +122,26 @@ Se ejecutan dentro de `server/`.
 | `npm run dev` | Servidor con recarga automática |
 | `npm start` | Servidor en modo normal |
 | `npm run seed` | Borra los datos y carga 4 usuarios, 24 inmuebles con fotos y 3 consultas. No se ejecuta con `NODE_ENV=production` |
-| `npm run dataset` | Regenera el dataset de entrenamiento (`client/assets/data/inmuebles.csv`), siempre idéntico |
+| `npm run datos-reales -- <properati.csv> <ubicasa.csv>` | Une y limpia los avisos reales y escribe el dataset de entrenamiento (`client/assets/data/inmuebles-reales.csv`) |
+| `npm run entrenar` | Entrena el modelo con ese dataset y publica los archivos en `client/assets/model/`. Con `-- --validar` solo mide, repitiendo el entrenamiento con 5 separaciones |
 | `npm test` | Ejecuta las pruebas automáticas |
 
 ## Pruebas
 
 `npm test` usa el ejecutor de pruebas integrado de Node: no instala nada. Comprueba:
 
-- **El modelo:** recalcula la red sin TensorFlow desde los archivos exportados y verifica los 5 casos del enunciado, el R² y el error en el 20 % de prueba.
+- **El modelo:** recalcula la red sin TensorFlow desde los archivos exportados y verifica el R² y el error en el 20 % de prueba, que supere la referencia sin red y que reaccione bien a cada característica. Otra prueba ejecuta TensorFlow.js de verdad y comprueba que dé lo mismo.
 - **La coherencia:** que el esquema SQL, los formularios HTML, el README, la colección de Postman y los datos de prueba coincidan con el contrato.
 - **La API:** cabeceras de seguridad, rutas protegidas, validaciones, filtros, comparables y el bloqueo del ingreso. Solo lee de la base de datos; se omite si MySQL no está encendido.
-- **El cliente:** las funciones de precios, monedas y fechas.
+- **El cliente:** las funciones de precios, monedas y fechas, y la predicción con su explicación.
 
 ## Modelo
 
-Red neuronal densa de 6 entradas (superficie, habitaciones, año de construcción y la zona en tres columnas) con capas de 16 y 8 neuronas y 1 salida: el precio. Se entrena con un dataset **sintético** de 2000 filas calibrado con los casos de ejemplo del enunciado.
+Red neuronal densa de 10 entradas con capas de 16 y 8 neuronas y 1 salida: el precio. Las entradas son la superficie, las habitaciones, los baños, el año de construcción, la zona (3 columnas), el tipo de inmueble (2 columnas) y un número que resume el precio por m² típico del lugar (región, provincia y distrito). Se entrena con **avisos de venta reales de Perú**: 13 324 avisos de Properati (2019-2020) y de Ubicasa (2026), con los datos que faltan completados solo para entrenar.
 
-El modelo publicado (versión 1.0.0, en `client/assets/model/`) obtiene en los datos de prueba un R² de 0,9869 y un error medio de USD 16 108 (4,42 % del precio medio). Los 5 casos del enunciado quedan dentro de ±10 %. Todo está explicado en el [informe del modelo](docs/informe-modelo.md), y la página **El modelo** de la aplicación los recalcula en vivo.
+El modelo publicado (versión 2.0.0, en `client/assets/model/`) se mide con avisos que sí traen habitaciones y baños: en promedio de 5 separaciones 80/20 tiene un R² de 0,82 y un error medio del 20 % del precio, frente a 0,78 y 23 % de una referencia sin red. Los 5 precios de ejemplo del enunciado ya no se cumplen a ±10 %: eran precios inventados y el modelo aprende del mercado real. Todo está explicado en el [informe del modelo](docs/informe-modelo.md), y la página **El modelo** de la aplicación los recalcula en vivo.
 
-Para reentrenarlo, ingresar como administrador y abrir **Entrenar modelo**: se cargan los datos, se entrena, se compara con una regresión lineal y con la versión publicada, y se descargan los archivos del modelo nuevo. Del catálogo solo entran los inmuebles cuyo precio pedido está entre 0,5 y 1,5 veces su tasación.
+Para reentrenarlo hay dos caminos. Desde el terminal, `npm run entrenar` (siempre da el mismo resultado). Desde la aplicación, ingresar como administrador y abrir **Entrenar modelo**: se cargan los datos, se entrena, se compara con una regresión lineal y con la versión publicada, y se descargan los archivos del modelo nuevo. Del catálogo solo entran los inmuebles cuyo precio pedido está entre 0,5 y 1,5 veces su tasación.
 
 ## Estructura
 
@@ -151,7 +152,7 @@ Sit-web-inmuebles/
 │   ├── admin/                 entrenamiento del modelo (solo admin)
 │   ├── assets/
 │   │   ├── css/               variables.css (colores, fuentes, tema oscuro) y estilos.css
-│   │   ├── data/              inmuebles.csv (dataset de entrenamiento)
+│   │   ├── data/              inmuebles-reales.csv (avisos reales de entrenamiento)
 │   │   ├── img/               ícono, silueta de la portada, imagen de respaldo y fotos de los datos de prueba
 │   │   ├── model/             modelo exportado: JSON, pesos y normalización
 │   │   └── vendor/            Bootstrap, iconos, fuentes, TensorFlow.js y Papa Parse, copiados para trabajar sin internet
@@ -169,10 +170,10 @@ Sit-web-inmuebles/
 │   ├── controllers/           lógica de cada endpoint
 │   ├── models/                consultas SQL parametrizadas
 │   ├── middlewares/           seguridad, autenticación, validación, subida de fotos y errores
-│   ├── utils/                 formato único de respuesta
+│   ├── utils/                 formato único de respuesta y lector de CSV
 │   ├── database/              schema.sql, seed.js, datos-prueba.js y el diagrama ER
 │   ├── postman/               colección para probar la API
-│   ├── scripts/               generar-dataset.js (dataset sintético de entrenamiento)
+│   ├── scripts/               preparar-datos-reales.js y entrenar-modelo.js
 │   ├── test/                  pruebas automáticas (npm test)
 │   ├── uploads/               fotos subidas (se crea al iniciar; no se versiona)
 │   ├── .env.example           plantilla de configuración (el .env real no se sube)
